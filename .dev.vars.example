@@ -1,0 +1,4 @@
+# Usado pelo `npm run preview` (Wrangler local). Copie para .dev.vars.
+NEXTJS_ENV=development
+SUPABASE_SECRET_KEY=sb_secret_xxxxxxxxxxxxxxxxxxxx
+TURNSTILE_SECRET_KEY=
