@@ -13,7 +13,7 @@ O CRM usa o mesmo banco Supabase (`bora-ali-excursoes`, id `vwndhjoqzecepqbglgbl
 |---|-------|--------|
 | 1 | Estrutura, login, papéis, layout com menu lateral | ✅ pronta |
 | 2 | Clientes (sobre a tabela existente) + histórico de atendimentos + WhatsApp | próxima |
-| 3 | Leads + API pública do site (zod, honeypot, limite por IP, Turnstile) + formulário no site | |
+| 3 | Leads + API pública do site + formulário no site — contrato em [`docs/api-captacao-leads.md`](docs/api-captacao-leads.md) | validação pronta |
 | 4 | Funil Kanban (arrastar e soltar) | |
 | 5 | Pacotes, orçamentos e propostas em PDF | |
 | 6 | Reservas e viagens (dados da planilha) | |
