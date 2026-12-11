@@ -19,6 +19,11 @@ function dataValida(s: string) {
   return dt.getUTCFullYear() === a && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
+/** Hoje no fuso de São Paulo, AAAA-MM-DD. */
+export function hojeSP(agora = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(agora);
+}
+
 export const orcamentoSchema = z.object({
   nome: z.string().trim().min(2).max(120),
   telefone: z
@@ -32,7 +37,12 @@ export const orcamentoSchema = z.object({
   destino: textoOpcional(150),
   data_viagem: z.preprocess(
     vazioParaIndefinido,
-    z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(dataValida).optional(),
+    z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(dataValida)
+      .refine((d) => d >= hojeSP(), "A data da viagem precisa ser de hoje em diante.")
+      .optional(),
   ),
   // O contrato pede número; aceitamos também "4" vindo de formulários.
   num_pessoas: z.preprocess(

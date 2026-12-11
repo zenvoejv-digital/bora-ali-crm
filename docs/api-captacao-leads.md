@@ -34,7 +34,7 @@ O site da Bora Ali é estático, então o formulário usa o Turnstile. **Nunca**
 | `email` | texto | não | e-mail válido, até 255 caracteres |
 | `cidade` | texto | não | até 100 caracteres |
 | `destino` | texto | não | até 150 caracteres |
-| `data_viagem` | texto | não | `AAAA-MM-DD`, data real |
+| `data_viagem` | texto | não | `AAAA-MM-DD`, data real, de hoje em diante |
 | `num_pessoas` | número | não | inteiro de 1 a 999 (aceita também `"4"`) |
 | `mensagem` | texto | não | até 2000 caracteres |
 | `aceita_novidades` | booleano | não | padrão `false` |

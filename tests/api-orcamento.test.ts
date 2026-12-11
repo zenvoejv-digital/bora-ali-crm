@@ -13,7 +13,7 @@ const exemplo = {
   email: "maria@email.com",
   cidade: "São Paulo",
   destino: "Porto Seguro",
-  data_viagem: "2027-01-15",
+  data_viagem: "2099-01-15",
   num_pessoas: 4,
   mensagem: "Pacote com hotel e passeios.",
   aceita_novidades: true,
@@ -53,6 +53,11 @@ describe("validação (contrato)", () => {
     if (!r.ok) {
       expect(r.campos.sort()).toEqual(["data_viagem", "email", "mensagem", "nome", "num_pessoas", "telefone"]);
     }
+  });
+
+  it("data da viagem não pode estar no passado", () => {
+    expect(validarOrcamento({ nome: "Ana", telefone: "11987654321", data_viagem: "2003-09-01" }).ok).toBe(false);
+    expect(validarOrcamento({ nome: "Ana", telefone: "11987654321", data_viagem: "2099-09-01" }).ok).toBe(true);
   });
 
   it("telefone: 10 a 13 dígitos", () => {
