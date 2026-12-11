@@ -135,3 +135,20 @@ describe("respostas", () => {
     expect(RESPOSTAS.naoConfigurado().status).toBe(503);
   });
 });
+
+import { validarTurnstile } from "@/lib/api/turnstile";
+
+describe("Turnstile", () => {
+  it("aceita só success=true e envia segredo e IP", async () => {
+    const fake = (async (_url: string, init: RequestInit) => {
+      const f = init.body as FormData;
+      const ok = f.get("secret") === "s" && f.get("response") === "t" && f.get("remoteip") === "1.1.1.1";
+      return new Response(JSON.stringify({ success: ok }), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await validarTurnstile("t", "s", "1.1.1.1", fake)).toBe(true);
+    expect(await validarTurnstile("x", "s", "1.1.1.1", fake)).toBe(false);
+    expect(await validarTurnstile(null, "s", null, fake)).toBe(false);
+    const quebra = (async () => { throw new Error("rede"); }) as unknown as typeof fetch;
+    expect(await validarTurnstile("t", "s", null, quebra)).toBe(false);
+  });
+});
