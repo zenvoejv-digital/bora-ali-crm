@@ -4,8 +4,9 @@ Recebe os pedidos de orçamento do site e os registra no funil comercial, na eta
 Segue o mesmo contrato da versão feita no Lovable (campos, regras e respostas), com dois acréscimos
 por causa do site estático: login opcional pelo **Turnstile** e resposta **429** (limite por IP).
 
-> Status: validação, respostas e autenticação prontas e testadas (`src/lib/api/orcamento.ts`).
-> A rota que grava no banco entra na etapa de Leads, junto com as tabelas do funil.
+> Status: no ar. Rota em `src/app/api/publico/orcamentos/route.ts`; regras em `src/lib/api/processar-orcamento.ts`;
+> gravação pela função `public.registrar_lead_site` (só a chave secreta executa). Limite: 5 pedidos por minuto por IP.
+> O formulário do site está em `assets/js/orcamento.js` (repositório do site), com a chave pública do Turnstile `0x4AAAAAAGrZ_C2U7-5HEQ4Y`.
 
 ## Endpoint
 

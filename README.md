@@ -15,7 +15,7 @@ O CRM usa o mesmo banco Supabase (`bora-ali-excursoes`, id `vwndhjoqzecepqbglgbl
 |---|-------|--------|
 | 1 | Estrutura, login, papéis, layout com menu lateral | ✅ pronta |
 | 2 | Clientes (sobre a tabela existente) + histórico de atendimentos + WhatsApp | próxima |
-| 3 | Leads + API pública do site + formulário no site — contrato em [`docs/api-captacao-leads.md`](docs/api-captacao-leads.md) | validação pronta |
+| 3 | Leads + API pública do site + formulário no site — contrato em [`docs/api-captacao-leads.md`](docs/api-captacao-leads.md) | ✅ pronta |
 | 4 | Funil Kanban (arrastar e soltar) | |
 | 5 | Pacotes, orçamentos e propostas em PDF | |
 | 6 | Reservas e viagens (dados da planilha) | |
@@ -113,7 +113,7 @@ npm run preview                # roda o Worker da Cloudflare localmente
 
 1. Cloudflare › **Workers & Pages › Create › Import a repository** › escolha `bora-ali-crm`.
 2. *Build command*: `npx opennextjs-cloudflare build` · *Deploy command*: `npx opennextjs-cloudflare deploy`.
-3. Em **Settings › Variables and Secrets**, adicione o segredo `SUPABASE_SECRET_KEY` (usado a partir da etapa 3).
+3. Em **Settings › Variables and Secrets**, adicione os segredos `SUPABASE_SECRET_KEY` (chave secreta `crm-orcamentos` do Supabase) e `TURNSTILE_SECRET_KEY` (widget "Bora Ali - formulario de orcamento"). Opcional: `CRM_SITE_API_KEY` para chamadas de servidor.
 4. Em **Settings › Domains & Routes**, adicione `crm.boraaliexcursoes.com.br`.
 
 **Opção B — pelo terminal**
