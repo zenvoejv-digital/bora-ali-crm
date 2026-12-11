@@ -42,7 +42,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const params = await searchParams;
   const supabase = await createClient();
 
-  const [clientes, reservas, ultimas] = await Promise.all([
+  const [clientes, reservas, ultimas, novosLeads] = await Promise.all([
     supabase.from("clientes").select("id", { count: "exact", head: true }),
     supabase.from("reservas").select("codigo"),
     supabase
@@ -51,6 +51,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       .eq("ordem", 1)
       .order("recebido_em", { ascending: false, nullsFirst: false })
       .limit(6),
+    supabase
+      .from("negociacoes")
+      .select("id, etapa:funil_etapas!inner(sistema_chave)", { count: "exact", head: true })
+      .eq("etapa.sistema_chave", "novos_leads"),
   ]);
 
   const codigos = new Set((reservas.data ?? []).map((r) => r.codigo));
@@ -74,7 +78,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <Indicador titulo="Clientes" valor={fmt.format(clientes.count ?? 0)} Icone={Users} cor="primaria" nota="Cadastro único (site + gestão)" />
         <Indicador titulo="Reservas" valor={fmt.format(codigos.size)} Icone={TicketsPlane} cor="secundaria" nota="Vindas da planilha do site" />
         <Indicador titulo="Passageiros" valor={fmt.format(reservas.data?.length ?? 0)} Icone={Bus} cor="verde" nota="Somando todas as reservas" />
-        <Indicador titulo="Leads novos" valor="—" Icone={UserPlus} cor="roxo" nota="Disponível na etapa de leads" />
+        <Link href="/leads" className="contents">
+          <Indicador titulo="Leads novos" valor={fmt.format(novosLeads.count ?? 0)} Icone={UserPlus} cor="roxo" nota="Na etapa Novos Leads do funil" />
+        </Link>
       </section>
 
       <section className="cartao mt-6 overflow-hidden">
