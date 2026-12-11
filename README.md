@@ -3,6 +3,8 @@
 CRM da Bora Ali Excursões (Salto/SP). Next.js 16 + TypeScript + Tailwind 4 + Supabase, publicado na
 **Cloudflare Workers** com `@opennextjs/cloudflare`.
 
+**No ar:** https://crm.boraaliexcursoes.com.br (também em https://bora-ali-crm.zenvoejv.workers.dev). Cada push na `main` publica sozinho pela Cloudflare.
+
 O CRM **convive** com o sistema atual: a planilha Google continua sendo o sistema de reservas
 (vagas, contratos, sinal Pix, lista de embarque) e o site continua com a página `gestao/clientes`.
 O CRM usa o mesmo banco Supabase (`bora-ali-excursoes`, id `vwndhjoqzecepqbglgbl`) e só **acrescenta** tabelas.
