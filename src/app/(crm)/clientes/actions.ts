@@ -157,7 +157,7 @@ export async function registrarAtendimento(_: EstadoAcao, dados: FormData): Prom
     await supabase.from("agenda_itens").insert({
       titulo: `Retornar para ${c?.nome ?? "cliente"}`.slice(0, 150),
       descricao: r.data.proximo_passo ?? r.data.resumo.slice(0, 500),
-      quando: `${r.data.retorno_em}T12:00:00-03:00`,
+      quando: `${r.data.retorno_em}T09:00:00-03:00`,
       cliente_id: r.data.cliente_id,
       negociacao_id: r.data.negociacao_id,
       atendimento_id: data.id,
