@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition, type DragEvent } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, MapPin, MessageCircle, Search, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, MapPin, MessageCircle, MoreHorizontal, Search, Users } from "lucide-react";
 import { moverNegociacao } from "./actions";
 import { formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, mensagemLead } from "@/lib/whatsapp";
@@ -148,15 +148,17 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
             <button type="button" disabled={!ant} onClick={() => ant && mover(c.id, ant.id)} title={ant ? `Voltar para ${ant.nome}` : undefined} aria-label={ant ? `Voltar ${c.clienteNome} para ${ant.nome}` : "Sem etapa anterior"} className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:invisible">
               <ChevronLeft className="size-4" />
             </button>
-            <select
-              aria-label={`Mover ${c.clienteNome} para outra etapa`}
-              value={c.etapaId}
-              onChange={(e) => mover(c.id, Number(e.target.value))}
-              className="w-6 cursor-pointer appearance-none rounded-md bg-transparent text-center text-xs text-slate-400 outline-none hover:bg-slate-100 focus:ring-2 focus:ring-primaria/30"
-              title="Mover para…"
-            >
-              {etapas.map((et) => <option key={et.id} value={et.id}>{et.nome}</option>)}
-            </select>
+            <span className="relative grid size-6 place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-within:ring-2 focus-within:ring-primaria/30" title="Mover para…">
+              <MoreHorizontal className="size-4" aria-hidden />
+              <select
+                aria-label={`Mover ${c.clienteNome} para outra etapa`}
+                value={c.etapaId}
+                onChange={(e) => mover(c.id, Number(e.target.value))}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              >
+                {etapas.map((et) => <option key={et.id} value={et.id}>{et.nome}</option>)}
+              </select>
+            </span>
             <button type="button" disabled={!prox} onClick={() => prox && mover(c.id, prox.id)} title={prox ? `Avançar para ${prox.nome}` : undefined} aria-label={prox ? `Avançar ${c.clienteNome} para ${prox.nome}` : "Última etapa"} className="rounded-md p-1 text-primaria transition hover:bg-primaria/10 disabled:invisible">
               <ChevronRight className="size-4" />
             </button>
