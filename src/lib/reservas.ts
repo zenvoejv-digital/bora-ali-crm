@@ -1,0 +1,161 @@
+import "server-only";
+
+import { createClient } from "@/lib/supabase/server";
+
+/** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
+export type LinhaReserva = {
+  codigo: string;
+  ordem: number;
+  recebido_em: string | null;
+  status: string | null;
+  viagem_id: string | null;
+  destino: string | null;
+  data_viagem: string | null;
+  tipo: string | null;
+  nome: string | null;
+  telefone: string | null;
+  embarque: string | null;
+  pagamento: string | null;
+  total_reserva: number | null;
+  valor_passageiro: number | null;
+  cliente_id: number | null;
+  dados: Record<string, string>;
+};
+
+export type Reserva = {
+  codigo: string;
+  recebidoEm: string | null;
+  status: string;
+  viagemId: string;
+  destino: string;
+  dataViagem: string;
+  contratante: LinhaReserva;
+  passageiros: LinhaReserva[];
+  total: number;
+  /** campos da aba Reservas da planilha */
+  oQueFazer: string;
+  contrato: string;
+  comprovante: string;
+  pixConferido: boolean;
+  quitarAte: string;
+  pagarAgora: string;
+};
+
+export type Viagem = {
+  id: string;
+  destino: string;
+  data: string;
+  reservas: Reserva[];
+  passageiros: number;
+  confirmados: number;
+  aguardando: number;
+  receita: number;
+};
+
+export const STATUS_RESERVA = ["Aguardando sinal", "Sinal pago", "Pago", "Prazo vencido", "Cancelada"] as const;
+export const SEM_VAGA = ["Cancelada", "Prazo vencido"];
+
+export function corStatus(status: string): string {
+  switch (status) {
+    case "Pago":
+      return "bg-emerald-100 text-emerald-800";
+    case "Sinal pago":
+      return "bg-sky-100 text-sky-800";
+    case "Aguardando sinal":
+      return "bg-amber-100 text-amber-800";
+    case "Prazo vencido":
+      return "bg-orange-100 text-orange-800";
+    case "Cancelada":
+      return "bg-slate-200 text-slate-600";
+    default:
+      return "bg-slate-100 text-slate-700";
+  }
+}
+
+const SELECT =
+  "codigo, ordem, recebido_em, status, viagem_id, destino, data_viagem, tipo, nome, telefone, embarque, pagamento, total_reserva, valor_passageiro, cliente_id, dados";
+
+function texto(d: Record<string, unknown>, chave: string): string {
+  const v = d?.[chave];
+  return v === null || v === undefined ? "" : String(v);
+}
+
+/** "30/12" → data aproximada (ano mais próximo de hoje) para ordenar as viagens. */
+export function dataAproximada(ddmm: string | null | undefined, referencia = new Date()): number {
+  const m = /(\d{1,2})\/(\d{1,2})/.exec(ddmm ?? "");
+  if (!m) return Number.MAX_SAFE_INTEGER;
+  const d = new Date(referencia.getFullYear(), Number(m[2]) - 1, Number(m[1]));
+  if (d.getTime() - referencia.getTime() < -60 * 86_400_000) d.setFullYear(d.getFullYear() + 1);
+  return d.getTime();
+}
+
+export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
+  const porCodigo = new Map<string, LinhaReserva[]>();
+  for (const l of linhas) {
+    const g = porCodigo.get(l.codigo) ?? [];
+    g.push(l);
+    porCodigo.set(l.codigo, g);
+  }
+  const lista: Reserva[] = [];
+  for (const [codigo, g] of porCodigo) {
+    g.sort((a, b) => a.ordem - b.ordem);
+    const c = g.find((x) => (x.tipo ?? "").startsWith("Contratante")) ?? g[0];
+    const d = (c.dados ?? {}) as Record<string, string>;
+    lista.push({
+      codigo,
+      recebidoEm: c.recebido_em,
+      status: c.status ?? "—",
+      viagemId: c.viagem_id ?? `${c.destino}-${c.data_viagem}`,
+      destino: c.destino ?? "—",
+      dataViagem: c.data_viagem ?? "",
+      contratante: c,
+      passageiros: g,
+      total: Number(c.total_reserva ?? 0),
+      oQueFazer: texto(d, "O que fazer"),
+      contrato: texto(d, "Contrato"),
+      comprovante: texto(d, "Comprovante do sinal"),
+      pixConferido: texto(d, "Pix conferido").toUpperCase() === "TRUE",
+      quitarAte: texto(d, "Quitar até"),
+      pagarAgora: texto(d, "Pagar agora"),
+    });
+  }
+  return lista.sort((a, b) => (b.recebidoEm ?? "").localeCompare(a.recebidoEm ?? ""));
+}
+
+export async function listarReservas(filtro?: { clienteIds?: number[] }): Promise<Reserva[]> {
+  const supabase = await createClient();
+  let q = supabase.from("reservas").select(SELECT).order("recebido_em", { ascending: false }).limit(5000);
+  if (filtro?.clienteIds?.length) {
+    // todas as linhas das reservas em que o cliente aparece (como contratante ou acompanhante)
+    const { data: cods } = await supabase.from("reservas").select("codigo").in("cliente_id", filtro.clienteIds);
+    const codigos = [...new Set((cods ?? []).map((x) => x.codigo))];
+    if (!codigos.length) return [];
+    q = q.in("codigo", codigos);
+  }
+  const { data, error } = await q;
+  if (error) throw new Error(`Erro ao carregar reservas: ${error.message}`);
+  return agruparReservas(
+    (data ?? []).map((l) => ({
+      ...(l as unknown as LinhaReserva),
+      total_reserva: l.total_reserva === null ? null : Number(l.total_reserva),
+      valor_passageiro: l.valor_passageiro === null ? null : Number(l.valor_passageiro),
+    })),
+  );
+}
+
+export function agruparViagens(reservas: Reserva[]): Viagem[] {
+  const m = new Map<string, Viagem>();
+  for (const r of reservas) {
+    const v = m.get(r.viagemId) ?? { id: r.viagemId, destino: r.destino, data: r.dataViagem, reservas: [], passageiros: 0, confirmados: 0, aguardando: 0, receita: 0 };
+    v.reservas.push(r);
+    if (!SEM_VAGA.includes(r.status)) {
+      v.passageiros += r.passageiros.length;
+      if (r.status === "Pago" || r.status === "Sinal pago") {
+        v.confirmados += r.passageiros.length;
+        v.receita += r.total;
+      } else v.aguardando += r.passageiros.length;
+    }
+    m.set(r.viagemId, v);
+  }
+  return [...m.values()].sort((a, b) => dataAproximada(a.data) - dataAproximada(b.data));
+}
