@@ -23,7 +23,6 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   const statusSel = typeof params.status === "string" && (STATUS_RESERVA as readonly string[]).includes(params.status) ? params.status : "";
   const lista = todas.filter((r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel));
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
-  const pendentes = ativas.filter((r) => r.oQueFazer && !/Tudo certo/.test(r.oQueFazer)).length;
   const alertas = ativas.filter((r) => r.leituraTom === "alerta");
 
   const link = (q: { viagem?: string; status?: string }) => {

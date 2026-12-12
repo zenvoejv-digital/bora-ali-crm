@@ -28,6 +28,7 @@ export default async function FunilPage() {
     numPessoas: n.num_pessoas,
     valor: n.valor_estimado,
     criadoEm: n.criado_em,
+    clienteId: n.cliente?.id ?? null,
     clienteNome: n.cliente?.nome ?? "Cliente",
     telefone: n.cliente?.telefone ?? null,
     responsavel: n.responsavel?.nome ?? null,
@@ -37,7 +38,7 @@ export default async function FunilPage() {
     <>
       <CabecalhoPagina
         titulo="Funil de vendas"
-        descricao="Arraste os cartões entre as etapas. Reservas do site e clientes antigos entram sozinhos; a mudança de status na planilha também move o cartão."
+        descricao="Use as setas do cartão para avançar ou voltar de etapa, ou arraste. Fechado e Perdido ficam à direita: solte o cartão lá. Reservas do site e clientes antigos entram sozinhos."
       />
       {/* key: recria o quadro quando os dados do servidor mudam */}
       <Kanban key={cartoes.map((c) => `${c.id}:${c.etapaId}`).join(",")} etapas={colunas} cartoes={cartoes} />
