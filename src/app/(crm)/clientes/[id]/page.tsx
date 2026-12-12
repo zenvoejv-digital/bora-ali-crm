@@ -58,7 +58,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500">
             <span className={`selo ${COR_RISCO[c.risco]}`}>{c.risco}</span>
             <span>{NOME_ORIGEM_CLIENTE[c.origem] ?? c.origem}</span>
-            {c.diasSemViajar !== null ? <span>· {c.diasSemViajar} dias sem viajar</span> : null}
+            {c.viagemMarcada ? <span>· viagem marcada</span> : c.diasSemViajar !== null ? <span>· {c.diasSemViajar} dias sem viajar</span> : null}
           </div>
         </div>
         {wa ? (
@@ -72,7 +72,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
         {[
           { t: "Viagens", v: String(c.viagens) },
           { t: "Total gasto", v: c.gasto ? formatarMoeda(c.gasto) : "—" },
-          { t: "Última viagem", v: c.ultimoDestino ?? "—", n: c.ultimaViagem ? formatarData(c.ultimaViagem) : undefined },
+          { t: c.viagemMarcada ? "Próxima viagem" : "Última viagem", v: c.ultimoDestino ?? "—", n: c.ultimaViagem ? formatarData(c.ultimaViagem) : undefined },
           { t: "Destinos", v: String(c.destinos.length), n: c.destinos.slice(0, 4).join(", ") || undefined },
         ].map((k) => (
           <div key={k.t} className="cartao p-5">

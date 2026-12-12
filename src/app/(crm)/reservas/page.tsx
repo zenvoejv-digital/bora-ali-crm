@@ -149,7 +149,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <td className="px-5 py-3">
                       <p className="text-slate-800">{formatarMoeda(r.total)}</p>
                       <p className="text-xs text-slate-500">
-                        {[c.pagamento, /Valor total/.test(r.pagarAgora) ? "vai pagar tudo" : r.quitarAte && !/Quitado/i.test(r.quitarAte) ? `quitar até ${r.quitarAte}` : r.quitarAte].filter(Boolean).join(" · ")}
+                        {[c.pagamento, r.status === "Aguardando sinal" || SEM_VAGA.includes(r.status) ? null : /Valor total/.test(r.pagarAgora) ? "vai pagar tudo" : r.quitarAte && !/Quitado/i.test(r.quitarAte) ? `quitar até ${r.quitarAte}` : r.quitarAte].filter(Boolean).join(" · ")}
                       </p>
                     </td>
                     <td className="max-w-xs px-5 py-3">

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { dataAproximada } from "@/lib/reservas";
 
 /** Mesmas faixas do painel dos gestores na planilha. */
 export const DIAS_ATIVO = 90;
@@ -54,6 +55,8 @@ export type ClienteResumo = ClienteBase & {
   ultimaViagem: string | null; // ISO
   ultimoDestino: string | null;
   diasSemViajar: number | null;
+  /** a viagem mais recente ainda vai acontecer */
+  viagemMarcada: boolean;
   gasto: number;
   destinos: string[];
   risco: Risco;
@@ -66,7 +69,7 @@ type ViagemDoCliente = { quando: string | null; destino: string; valor: number }
 /** Viagens de cada cliente: reservas do site (sem as canceladas/vencidas) + viagens antigas cadastradas. */
 async function viagensPorCliente(ids?: number[]) {
   const supabase = await createClient();
-  let qr = supabase.from("reservas").select("cliente_id, codigo, status, destino, recebido_em, tipo, total_reserva").not("cliente_id", "is", null).limit(10000);
+  let qr = supabase.from("reservas").select("cliente_id, codigo, status, destino, data_viagem, recebido_em, tipo, total_reserva").not("cliente_id", "is", null).limit(10000);
   let qa = supabase.from("viagens_anteriores").select("cliente_id, destino, data_viagem, valor").limit(10000);
   if (ids?.length) {
     qr = qr.in("cliente_id", ids);
@@ -84,7 +87,11 @@ async function viagensPorCliente(ids?: number[]) {
   for (const x of r.data ?? []) {
     if (["Cancelada", "Prazo vencido"].includes(x.status ?? "")) continue;
     const contratante = (x.tipo ?? "").startsWith("Contratante");
-    add(x.cliente_id as number, `r:${x.codigo}`, { quando: x.recebido_em, destino: x.destino ?? "—", valor: contratante ? Number(x.total_reserva ?? 0) : 0 });
+    // data da viagem (dd/MM) no ano certo a partir da data da reserva; sem data, usa a da reserva
+    const ref = x.recebido_em ? new Date(x.recebido_em) : new Date();
+    const t = dataAproximada(x.data_viagem, ref);
+    const quando = t === Number.MAX_SAFE_INTEGER ? x.recebido_em : new Date(t + 12 * 3_600_000).toISOString();
+    add(x.cliente_id as number, `r:${x.codigo}`, { quando, destino: x.destino ?? "—", valor: contratante ? Number(x.total_reserva ?? 0) : 0 });
   }
   for (const x of a.data ?? []) {
     add(x.cliente_id, `a:${x.destino}:${x.data_viagem}`, { quando: x.data_viagem ? `${x.data_viagem}T12:00:00Z` : null, destino: x.destino, valor: Number(x.valor ?? 0) });
@@ -103,6 +110,7 @@ function resumir(c: ClienteBase, vs: Map<string, ViagemDoCliente> | undefined, a
     ultimaViagem: ultima?.quando ?? null,
     ultimoDestino: ultima?.destino ?? null,
     diasSemViajar: dias,
+    viagemMarcada: !!ultima?.quando && new Date(ultima.quando).getTime() > agora,
     gasto: lista.reduce((s, v) => s + v.valor, 0),
     destinos: [...new Set(lista.map((v) => v.destino))],
     risco: calcularRisco(dias, lista.length),

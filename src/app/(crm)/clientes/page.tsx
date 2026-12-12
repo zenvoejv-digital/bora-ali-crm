@@ -81,7 +81,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
                 <th className="px-5 py-3 font-semibold">Cliente</th>
                 <th className="px-5 py-3 font-semibold">Situação</th>
                 <th className="px-5 py-3 font-semibold">Viagens</th>
-                <th className="px-5 py-3 font-semibold">Última viagem</th>
+                <th className="px-5 py-3 font-semibold">Última / próxima viagem</th>
                 <th className="px-5 py-3 font-semibold">Total gasto</th>
                 <th className="px-5 py-3"><span className="sr-only">Ações</span></th>
               </tr>
@@ -97,7 +97,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
                     </td>
                     <td className="px-5 py-3">
                       <span className={`selo ${COR_RISCO[c.risco]}`}>{c.risco}</span>
-                      {c.diasSemViajar !== null ? <p className="mt-0.5 text-xs text-slate-400">{c.diasSemViajar} dias</p> : null}
+                      {c.viagemMarcada ? <p className="mt-0.5 text-xs text-emerald-700">viagem marcada</p> : c.diasSemViajar !== null ? <p className="mt-0.5 text-xs text-slate-400">{c.diasSemViajar} dias sem viajar</p> : null}
                     </td>
                     <td className="px-5 py-3 text-slate-700">{c.viagens}</td>
                     <td className="px-5 py-3">
