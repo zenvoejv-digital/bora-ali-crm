@@ -39,6 +39,12 @@ export type Reserva = {
   pixConferido: boolean;
   quitarAte: string;
   pagarAgora: string;
+  /** link do último comprovante (Drive) e o resultado da leitura automática */
+  comprovanteUrl: string;
+  comprovanteLeitura: string;
+  /** "ok" valor confere · "alerta" não bate ou não deu para ler · "" sem leitura */
+  leituraTom: "ok" | "alerta" | "";
+  contratoUrl: string;
 };
 
 export type Viagem = {
@@ -74,6 +80,11 @@ export function corStatus(status: string): string {
 
 const SELECT =
   "codigo, ordem, recebido_em, status, viagem_id, destino, data_viagem, tipo, nome, telefone, embarque, pagamento, total_reserva, valor_passageiro, cliente_id, dados";
+
+/** só aceita links do Google Drive/Docs (vêm da planilha) */
+function linkDrive(url: string): string {
+  return /^https:\/\/(drive|docs)\.google\.com\//.test(url) ? url : "";
+}
 
 function texto(d: Record<string, unknown>, chave: string): string {
   const v = d?.[chave];
@@ -117,6 +128,10 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       pixConferido: texto(d, "Pix conferido").toUpperCase() === "TRUE",
       quitarAte: texto(d, "Quitar até"),
       pagarAgora: texto(d, "Pagar agora"),
+      comprovanteUrl: linkDrive(texto(d, "_comprovante_url")),
+      comprovanteLeitura: texto(d, "_comprovante_leitura"),
+      leituraTom: /✓/.test(texto(d, "_comprovante_leitura")) ? "ok" : texto(d, "_comprovante_leitura") ? "alerta" : "",
+      contratoUrl: linkDrive(texto(d, "_contrato_url")),
     });
   }
   return lista.sort((a, b) => (b.recebidoEm ?? "").localeCompare(a.recebidoEm ?? ""));

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import clsx from "clsx";
-import { Bus, FileSpreadsheet, MessageCircle, Users } from "lucide-react";
+import { Bus, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
@@ -24,6 +24,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   const lista = todas.filter((r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel));
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
   const pendentes = ativas.filter((r) => r.oQueFazer && !/Tudo certo/.test(r.oQueFazer)).length;
+  const alertas = ativas.filter((r) => r.leituraTom === "alerta");
 
   const link = (q: { viagem?: string; status?: string }) => {
     const p = new URLSearchParams();
@@ -37,7 +38,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
     <>
       <CabecalhoPagina
         titulo="Reservas e viagens"
-        descricao="Tudo o que entra pelo site, copiado da planilha a cada 10 minutos. Para mudar uma reserva (status, comprovante, contrato), use a planilha: a mudança aparece aqui em seguida."
+        descricao="Tudo o que entra pelo site, copiado da planilha a cada 10 minutos. Os comprovantes (foto ou PDF) são lidos sozinhos e o valor é conferido com o sinal/total. Para mudar uma reserva, use a planilha: a mudança aparece aqui em seguida."
         acoes={
           <a href={PLANILHA} target="_blank" rel="noopener noreferrer" className="botao-secundario">
             <FileSpreadsheet className="size-4" aria-hidden /> Abrir a planilha
@@ -50,7 +51,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
           { t: "Reservas ativas", v: ativas.length, n: `${todas.length} no total` },
           { t: "Passageiros", v: ativas.reduce((s, r) => s + r.passageiros.length, 0), n: "sem canceladas/vencidas" },
           { t: "Aguardando sinal", v: todas.filter((r) => r.status === "Aguardando sinal").length, n: "precisam pagar para garantir a vaga" },
-          { t: "Com pendência", v: pendentes, n: "comprovante, Pix, contrato ou restante" },
+          { t: "Comprovante com alerta", v: alertas.length, n: alertas.length ? alertas.map((r) => primeiroNome(r.contratante.nome)).join(", ") : "todos os valores lidos conferem" },
         ].map((k) => (
           <div key={k.t} className="cartao p-5">
             <p className="text-sm font-medium text-slate-500">{k.t}</p>
@@ -157,6 +158,23 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                         <p className={clsx("text-xs font-semibold", tudoCerto ? "text-emerald-700" : SEM_VAGA.includes(r.status) ? "text-slate-500" : "text-amber-800")}>{r.oQueFazer}</p>
                       ) : <span className="text-xs text-slate-400">—</span>}
                       <p className="mt-0.5 text-xs text-slate-500">{[r.contrato && `Contrato: ${r.contrato}`, r.pixConferido ? "Pix conferido ✓" : null].filter(Boolean).join(" · ")}</p>
+                      {r.comprovanteLeitura ? (
+                        <p className={clsx("mt-1 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>
+                          Comprovante lido: {r.comprovanteLeitura}
+                        </p>
+                      ) : null}
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                        {r.comprovanteUrl ? (
+                          <a href={r.comprovanteUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
+                            <Receipt className="size-3.5" aria-hidden /> Comprovante
+                          </a>
+                        ) : null}
+                        {r.contratoUrl ? (
+                          <a href={r.contratoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
+                            <FileCheck2 className="size-3.5" aria-hidden /> Contrato assinado
+                          </a>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-5 py-3 text-right">
                       {wa ? (
