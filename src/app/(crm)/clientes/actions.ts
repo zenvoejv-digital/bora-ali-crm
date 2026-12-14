@@ -169,3 +169,28 @@ export async function registrarAtendimento(_: EstadoAcao, dados: FormData): Prom
   revalidatePath("/agenda");
   return { ok: true, mensagem: r.data.retorno_em ? "Atendimento registrado e retorno colocado na agenda." : "Atendimento registrado." };
 }
+
+const envioSchema = z.object({
+  clienteId: z.number().int().positive(),
+  tipo: z.enum(["aniversario", "recomendacao"]),
+  detalhe: z.string().trim().max(300).optional(),
+});
+
+/** Anota no histórico do cliente que um cartão/recomendação foi enviado pelo WhatsApp. */
+export async function registrarEnvioWhatsApp(entrada: { clienteId: number; tipo: "aniversario" | "recomendacao"; detalhe?: string }): Promise<{ ok: boolean }> {
+  const perfil = await exigirModulo("clientes");
+  const r = envioSchema.safeParse(entrada);
+  if (!r.success) return { ok: false };
+  const resumo =
+    r.data.tipo === "aniversario"
+      ? "Cartão de aniversário enviado pelo WhatsApp."
+      : `Recomendação de viagem enviada pelo WhatsApp${r.data.detalhe ? `: ${r.data.detalhe}` : ""}.`;
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("atendimentos")
+    .insert({ cliente_id: r.data.clienteId, canal: "whatsapp", resumo, autor_id: perfil.userId });
+  if (error) return { ok: false };
+  revalidatePath(`/clientes/${r.data.clienteId}`);
+  revalidatePath("/atendimentos");
+  return { ok: true };
+}

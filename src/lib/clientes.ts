@@ -3,29 +3,8 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { dataAproximada } from "@/lib/reservas";
 
-/** Mesmas faixas do painel dos gestores na planilha. */
-export const DIAS_ATIVO = 90;
-export const DIAS_ATENCAO = 180;
-export const DIAS_RISCO = 365;
-
-export type Risco = "Novo" | "Ativo" | "Atenção" | "Em risco" | "Perdido" | "Sem viagens";
-
-export function calcularRisco(dias: number | null, viagens: number): Risco {
-  if (!viagens || dias === null) return "Sem viagens";
-  if (dias <= DIAS_ATIVO) return viagens === 1 ? "Novo" : "Ativo";
-  if (dias <= DIAS_ATENCAO) return "Atenção";
-  if (dias <= DIAS_RISCO) return "Em risco";
-  return "Perdido";
-}
-
-export const COR_RISCO: Record<Risco, string> = {
-  Novo: "bg-sky-100 text-sky-800",
-  Ativo: "bg-emerald-100 text-emerald-800",
-  Atenção: "bg-amber-100 text-amber-800",
-  "Em risco": "bg-orange-100 text-orange-800",
-  Perdido: "bg-slate-200 text-slate-600",
-  "Sem viagens": "bg-slate-100 text-slate-500",
-};
+export { DIAS_ATIVO, DIAS_ATENCAO, DIAS_RISCO, calcularRisco, COR_RISCO, type Risco } from "@/lib/clientes-risco";
+import { calcularRisco, type Risco } from "@/lib/clientes-risco";
 
 export const NOME_ORIGEM_CLIENTE: Record<string, string> = {
   cadastro: "Cliente antigo",
@@ -59,6 +38,8 @@ export type ClienteResumo = ClienteBase & {
   viagemMarcada: boolean;
   gasto: number;
   destinos: string[];
+  /** cada viagem (reserva do site ou viagem antiga cadastrada), da mais recente para a mais antiga */
+  viagensLista: { destino: string; quando: string | null }[];
   risco: Risco;
 };
 
@@ -113,6 +94,9 @@ function resumir(c: ClienteBase, vs: Map<string, ViagemDoCliente> | undefined, a
     viagemMarcada: !!ultima?.quando && new Date(ultima.quando).getTime() > agora,
     gasto: lista.reduce((s, v) => s + v.valor, 0),
     destinos: [...new Set(lista.map((v) => v.destino))],
+    viagensLista: lista
+      .map((v) => ({ destino: v.destino, quando: v.quando }))
+      .sort((a, b) => (b.quando ?? "").localeCompare(a.quando ?? "")),
     risco: calcularRisco(dias, lista.length),
   };
 }

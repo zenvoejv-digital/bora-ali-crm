@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarClock, MessageCircle, Trash2 } from "lucide-react";
-import { exigirModulo } from "@/lib/sessao";
+import { exigirModulo, getMarca } from "@/lib/sessao";
+import { CartaoAniversario } from "@/components/cartao-aniversario";
+import { aniversario } from "@/lib/aniversario";
 import { createClient } from "@/lib/supabase/server";
 import { buscarCliente, COR_RISCO, formatarCpf, NOME_ORIGEM_CLIENTE } from "@/lib/clientes";
 import { corStatus, listarReservas } from "@/lib/reservas";
@@ -39,6 +41,8 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
   const negociacoes = negs.data ?? [];
 
   const wa = linkWhatsApp(c.telefone, `Olá, ${primeiroNome(c.nome)}! Aqui é da Bora Ali Excursões. Tudo bem?`);
+  const aniv = aniversario(c.nascimento);
+  const marca = await getMarca();
 
   return (
     <>
@@ -59,13 +63,27 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
             <span className={`selo ${COR_RISCO[c.risco]}`}>{c.risco}</span>
             <span>{NOME_ORIGEM_CLIENTE[c.origem] ?? c.origem}</span>
             {c.viagemMarcada ? <span>· viagem marcada</span> : c.diasSemViajar !== null ? <span>· {c.diasSemViajar} dias sem viajar</span> : null}
+            {aniv ? <span>· 🎂 {aniv.rotulo}{aniv.idade ? ` (${aniv.idade} anos)` : ""}{aniv.hoje ? " · hoje!" : aniv.diasAte <= 30 ? ` · em ${aniv.diasAte} dias` : ""}</span> : null}
           </div>
         </div>
-        {wa ? (
-          <a href={wa} target="_blank" rel="noopener noreferrer" className="botao-primario bg-emerald-600">
-            <MessageCircle className="size-4" aria-hidden /> Chamar no WhatsApp
-          </a>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {aniv ? (
+            <CartaoAniversario
+              clienteId={c.id}
+              nome={c.nome}
+              telefone={c.telefone}
+              corPrimaria={marca.corPrimaria}
+              corSecundaria={marca.corSecundaria}
+              logoUrl={marca.logoUrl}
+              empresa={marca.nomeEmpresa}
+            />
+          ) : null}
+          {wa ? (
+            <a href={wa} target="_blank" rel="noopener noreferrer" className="botao-primario bg-emerald-600">
+              <MessageCircle className="size-4" aria-hidden /> Chamar no WhatsApp
+            </a>
+          ) : null}
+        </div>
       </div>
 
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo">
