@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Bus, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
+import { Baby, Bus, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
+import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
@@ -21,14 +23,21 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
 
   const viagemSel = typeof params.viagem === "string" ? params.viagem : "";
   const statusSel = typeof params.status === "string" && (STATUS_RESERVA as readonly string[]).includes(params.status) ? params.status : "";
-  const lista = todas.filter((r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel));
+  const soMenores = params.menores === "1";
+  const lista = todas.filter(
+    (r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel) && (!soMenores || r.menores.length > 0),
+  );
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
   const alertas = ativas.filter((r) => r.leituraTom === "alerta");
+  const menoresAtivos = ativas.flatMap((r) => r.menores);
+  const menoresPendentes = menoresAtivos.filter((m) => m.situacao === "pendente").length;
+  const menoresAEntregar = menoresAtivos.filter((m) => m.situacao === "pronta" && !m.entregue).length;
 
-  const link = (q: { viagem?: string; status?: string }) => {
+  const link = (q: { viagem?: string; status?: string; menores?: boolean }) => {
     const p = new URLSearchParams();
     if (q.viagem) p.set("viagem", q.viagem);
     if (q.status) p.set("status", q.status);
+    if (q.menores ?? soMenores) p.set("menores", "1");
     const s = p.toString();
     return s ? `/reservas?${s}` : "/reservas";
   };
@@ -45,14 +54,21 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         }
       />
 
-      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo">
+      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Resumo">
         {[
           { t: "Reservas ativas", v: ativas.length, n: `${todas.length} no total` },
           { t: "Passageiros", v: ativas.reduce((s, r) => s + r.passageiros.length, 0), n: "sem canceladas/vencidas" },
           { t: "Aguardando sinal", v: todas.filter((r) => r.status === "Aguardando sinal").length, n: "precisam pagar para garantir a vaga" },
           { t: "Comprovante com alerta", v: alertas.length, n: alertas.length ? alertas.map((r) => primeiroNome(r.contratante.nome)).join(", ") : "todos os valores lidos conferem" },
+          {
+            t: "Menores de idade",
+            v: menoresAtivos.length,
+            n: !menoresAtivos.length ? "nenhum nas reservas ativas" : [menoresPendentes ? `${menoresPendentes} com autorização pendente` : null, menoresAEntregar ? `${menoresAEntregar} a entregar no embarque` : null].filter(Boolean).join(" · ") || "todas as autorizações entregues",
+            href: link({ viagem: viagemSel, status: statusSel, menores: true }),
+          },
         ].map((k) => (
-          <div key={k.t} className="cartao p-5">
+          <div key={k.t} className="cartao relative p-5">
+            {"href" in k && k.href && k.v ? <Link href={k.href} className="absolute inset-0 rounded-2xl" aria-label="Ver reservas com menores" /> : null}
             <p className="text-sm font-medium text-slate-500">{k.t}</p>
             <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{k.v}</p>
             <p className="mt-1 text-xs text-slate-400">{k.n}</p>
@@ -82,6 +98,10 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
               <span><strong className="text-slate-900">{v.confirmados}</strong> confirmados</span>
               <span><strong className="text-slate-900">{v.aguardando}</strong> aguardando</span>
               <span>{formatarMoeda(v.receita)} garantidos</span>
+              {(() => {
+                const n = v.reservas.filter((r) => !SEM_VAGA.includes(r.status)).reduce((s, r) => s + r.menores.length, 0);
+                return n ? <span className="inline-flex items-center gap-1 font-medium text-orange-700"><Baby className="size-3.5" aria-hidden /> {n} menor{n === 1 ? "" : "es"}</span> : null;
+              })()}
             </div>
           </Link>
         ))}
@@ -101,10 +121,23 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
           >
             {s || "Todas"}
             <span className={clsx("text-xs", statusSel === s ? "text-white/80" : "text-slate-400")}>
-              {(s ? todas.filter((r) => r.status === s) : todas).filter((r) => !viagemSel || r.viagemId === viagemSel).length}
+              {(s ? todas.filter((r) => r.status === s) : todas).filter((r) => (!viagemSel || r.viagemId === viagemSel) && (!soMenores || r.menores.length > 0)).length}
             </span>
           </Link>
         ))}
+        <Link
+          href={link({ viagem: viagemSel, status: statusSel, menores: !soMenores })}
+          aria-pressed={soMenores}
+          className={clsx(
+            "ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition",
+            soMenores ? "bg-orange-600 text-white" : "bg-orange-50 text-orange-800 ring-1 ring-orange-200 hover:bg-orange-100",
+          )}
+        >
+          <Baby className="size-4" aria-hidden /> Com menores
+          <span className={clsx("text-xs", soMenores ? "text-white/80" : "text-orange-600")}>
+            {todas.filter((r) => r.menores.length && (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel)).length}
+          </span>
+        </Link>
       </nav>
 
       <div className="cartao overflow-hidden">
@@ -127,9 +160,11 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                 const wa = linkWhatsApp(c.telefone, `Olá, ${primeiroNome(c.nome)}! Aqui é da Bora Ali Excursões, sobre a sua reserva ${r.codigo} para ${r.destino} (${r.dataViagem}).`);
                 const tudoCerto = /Tudo certo/.test(r.oQueFazer);
                 return (
-                  <tr key={r.codigo} className="align-top hover:bg-slate-50/60">
+                  <Fragment key={r.codigo}>
+                  <tr className={clsx("align-top hover:bg-slate-50/60", r.menores.length && "border-b-0")}>
                     <td className="px-5 py-3">
                       <p className="font-semibold text-slate-900">{c.nome}</p>
+                      {r.menores.some((m) => m.ehContratante) ? <SeloMenor idade={r.menores.find((m) => m.ehContratante)!.idadeNaViagem} className="mt-0.5" /> : null}
                       <p className="text-xs text-slate-500">{r.codigo} · {formatarData(r.recebidoEm)}</p>
                       {c.cliente_id ? (
                         <Link href={`/clientes/${c.cliente_id}`} className="text-xs font-medium text-primaria hover:underline">Ficha do cliente</Link>
@@ -142,7 +177,12 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <td className="px-5 py-3">
                       <p className="flex items-center gap-1.5 text-slate-800"><Users className="size-3.5 text-slate-400" aria-hidden /> {r.passageiros.length}</p>
                       {r.passageiros.length > 1 ? (
-                        <p className="mt-0.5 max-w-[14rem] text-xs text-slate-500">{r.passageiros.slice(1).map((p) => p.nome).join(", ")}</p>
+                        <ul className="mt-0.5 max-w-[16rem] space-y-0.5 text-xs text-slate-500">
+                          {r.passageiros.slice(1).map((p) => {
+                            const m = r.menores.find((x) => x.nome === p.nome);
+                            return <li key={p.ordem} className="flex flex-wrap items-center gap-1">{p.nome}{m ? <SeloMenor idade={m.idadeNaViagem} className="text-[10px]" /> : null}</li>;
+                          })}
+                        </ul>
                       ) : null}
                     </td>
                     <td className="px-5 py-3"><span className={`selo ${corStatus(r.status)}`}>{r.status}</span></td>
@@ -183,6 +223,14 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                       ) : null}
                     </td>
                   </tr>
+                  {r.menores.length ? (
+                    <tr className="bg-orange-50/20">
+                      <td colSpan={7} className="px-5 pb-4 pt-0">
+                        <MenoresReserva menores={r.menores} codigo={r.codigo} destino={r.destino} />
+                      </td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                 );
               })}
               {lista.length === 0 ? (

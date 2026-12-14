@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarClock, MessageCircle, Trash2 } from "lucide-react";
 import { exigirModulo, getMarca } from "@/lib/sessao";
 import { CartaoAniversario } from "@/components/cartao-aniversario";
+import { MenoresReserva } from "@/components/menores-reserva";
 import { aniversario } from "@/lib/aniversario";
 import { createClient } from "@/lib/supabase/server";
 import { buscarCliente, COR_RISCO, formatarCpf, NOME_ORIGEM_CLIENTE } from "@/lib/clientes";
@@ -165,6 +166,11 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     {r.contratoUrl ? <a href={r.contratoUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primaria hover:underline">Contrato</a> : null}
                     <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                   </div>
+                  {r.menores.length ? (
+                    <div className="w-full pt-1">
+                      <MenoresReserva menores={r.menores} codigo={r.codigo} destino={r.destino} />
+                    </div>
+                  ) : null}
                 </li>
               ))}
               {viagensAntigas.map((v) => (

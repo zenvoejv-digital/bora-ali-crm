@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { menoresDaReserva, type Menor } from "@/lib/menores";
 
 /** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
 export type LinhaReserva = {
@@ -45,6 +46,8 @@ export type Reserva = {
   /** "ok" valor confere · "alerta" não bate ou não deu para ler · "" sem leitura */
   leituraTom: "ok" | "alerta" | "";
   contratoUrl: string;
+  /** passageiros menores de idade, com a autorização e quem assina */
+  menores: Menor[];
 };
 
 export type Viagem = {
@@ -132,6 +135,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       comprovanteLeitura: texto(d, "_comprovante_leitura"),
       leituraTom: /✓/.test(texto(d, "_comprovante_leitura")) ? "ok" : texto(d, "_comprovante_leitura") ? "alerta" : "",
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
+      menores: menoresDaReserva(g),
     });
   }
   return lista.sort((a, b) => (b.recebidoEm ?? "").localeCompare(a.recebidoEm ?? ""));
