@@ -2,10 +2,12 @@ import "server-only";
 
 import { dataAproximada } from "@/lib/reservas";
 import type { ViagemAgenda } from "@/lib/recomendacao";
+import { agendaPublica } from "@/lib/viagens-servidor";
+import { paraSite } from "@/lib/viagens";
 
 /**
  * Agenda de viagens à venda: a mesma que o site mostra.
- * 1º a planilha (Apps Script, ?acao=agenda — sem dados pessoais); se falhar, o data.js do site.
+ * 1º a agenda do próprio CRM (tabela viagens); depois a planilha (?acao=agenda); por último o data.js do site.
  */
 const PLANILHA_URL =
   process.env.AGENDA_PLANILHA_URL ??
@@ -30,7 +32,22 @@ function limpar(lista: Bruta[], agora: Date): ViagemAgenda[] {
     .sort((a, b) => dataAproximada(a.data, agora) - dataAproximada(b.data, agora));
 }
 
-export async function carregarAgendaViagens(agora = new Date()): Promise<{ viagens: ViagemAgenda[]; fonte: "planilha" | "site" | "nenhuma" }> {
+export async function carregarAgendaViagens(agora = new Date()): Promise<{ viagens: ViagemAgenda[]; fonte: "crm" | "planilha" | "site" | "nenhuma" }> {
+  try {
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+    const r = await agendaPublica(hoje);
+    if (r && r.viagens.length) {
+      return {
+        fonte: "crm",
+        viagens: r.viagens.map((v) => {
+          const s = paraSite(v);
+          return { id: s.id, data: s.data, destino: s.destino, categoria: s.categoria, valor: s.valor, local: s.local || undefined };
+        }),
+      };
+    }
+  } catch {
+    /* tenta a planilha */
+  }
   try {
     const url = PLANILHA_URL + (PLANILHA_URL.includes("?") ? "&" : "?") + "acao=agenda";
     const r = await fetch(url, { next: { revalidate: 600 }, redirect: "follow" });
