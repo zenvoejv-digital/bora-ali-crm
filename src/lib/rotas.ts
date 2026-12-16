@@ -1,5 +1,5 @@
 /** Rotas que não exigem login. */
-export const ROTAS_PUBLICAS = ["/login", "/api/publico", "/api/cron", "/sw.js", "/manifest.webmanifest"] as const;
+export const ROTAS_PUBLICAS = ["/login", "/api/publico", "/api/cron", "/documento", "/sw.js", "/manifest.webmanifest"] as const;
 
 export function isRotaPublica(pathname: string): boolean {
   return ROTAS_PUBLICAS.some((r) => pathname === r || pathname.startsWith(`${r}/`));

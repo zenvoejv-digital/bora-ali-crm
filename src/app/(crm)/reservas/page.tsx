@@ -167,7 +167,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <td className="px-5 py-3">
                       <p className="font-semibold text-slate-900">{c.nome}</p>
                       {r.menores.some((m) => m.ehContratante) ? <SeloMenor idade={r.menores.find((m) => m.ehContratante)!.idadeNaViagem} className="mt-0.5" /> : null}
-                      <p className="text-xs text-slate-500">{r.codigo} · {formatarData(r.recebidoEm)}</p>
+                      <p className="text-xs text-slate-500"><Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo} · abrir reserva</Link> · {formatarData(r.recebidoEm)}</p>
                       {c.cliente_id ? (
                         <Link href={`/clientes/${c.cliente_id}`} className="text-xs font-medium text-primaria hover:underline">Ficha do cliente</Link>
                       ) : null}

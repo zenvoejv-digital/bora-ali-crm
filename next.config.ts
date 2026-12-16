@@ -4,6 +4,8 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Sem otimização de imagens no servidor (evita depender do binding IMAGES da Cloudflare).
+  // comprovante anexado pelo gestor (foto ou PDF de até 8 MB)
+  experimental: { serverActions: { bodySizeLimit: "10mb" } },
   images: { unoptimized: true },
   turbopack: {
     rules: {
@@ -39,4 +41,5 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 
 // Permite usar bindings da Cloudflare (getCloudflareContext) no `next dev`.
-initOpenNextCloudflareForDev();
+// Só no `next dev` (no build, a ligação remota com a Workers AI pediria login na Cloudflare).
+if (process.argv.includes("dev")) initOpenNextCloudflareForDev();

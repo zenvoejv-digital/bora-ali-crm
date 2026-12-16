@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cronAutorizado } from "@/lib/cron-auth";
-import { reservaParaPlanilha, statusParaPlanilha } from "@/lib/planilha";
+import { chavesDaPlanilha, reservaParaPlanilha, statusParaPlanilha } from "@/lib/planilha";
+import { anotar, mudarStatus } from "@/lib/reserva-servidor";
+import { fmtDataSP, lerDataBr, quitarAte } from "@/lib/contrato";
 
 /** A cada 5 minutos (pg_cron): reenvia para a planilha reservas e status que não chegaram lá. */
 export async function POST(req: Request) {
@@ -45,7 +47,40 @@ export async function POST(req: Request) {
     await limparPendencia(admin, r.codigo);
     status++;
   }
-  return NextResponse.json({ reservas, status });
+  // prazos automáticos (mesma regra da planilha): sinal não pago no prazo libera a vaga;
+  // sinal pago sem quitar até o "Quitar até" cancela a reserva.
+  const agora = new Date();
+  let vencidas = 0;
+  let canceladas = 0;
+  const { data: abertas } = await admin.from("reservas").select("codigo, status, dados").eq("ordem", 1).in("status", ["Aguardando sinal", "Sinal pago"]).limit(500);
+  for (const r of abertas ?? []) {
+    const d = (r.dados ?? {}) as Record<string, unknown>;
+    if (r.status === "Aguardando sinal") {
+      const prazo = String(d._crm_prazo ?? "") ? new Date(String(d._crm_prazo)) : lerDataBr(d["Prazo do sinal"]);
+      if (prazo && prazo < agora) {
+        await mudarStatus(admin, r.codigo, "Prazo vencido", "automático", `Prazo do sinal passou em ${fmtDataSP(prazo)}: vaga liberada`);
+        vencidas++;
+      }
+    } else {
+      const lim = quitarAte(d);
+      if (lim && lim < agora) {
+        await mudarStatus(admin, r.codigo, "Cancelada", "automático", `Cancelada sozinha: o restante não foi quitado até ${fmtDataSP(lim)}. Se o cliente pagou, mude para "Pago"`);
+        canceladas++;
+      }
+    }
+  }
+
+  // chaves dos links (contrato/comprovante) das reservas que vieram da planilha
+  const { data: semChave } = await admin.from("reservas").select("id, codigo").eq("ordem", 1).is("dados->_crm_k", null).limit(200);
+  let chaves = 0;
+  if (semChave?.length) {
+    const ks = await chavesDaPlanilha(semChave.map((x) => x.codigo));
+    for (const x of semChave) if (ks[x.codigo]) {
+      await anotar(admin, x.id, { _crm_k: ks[x.codigo] });
+      chaves++;
+    }
+  }
+  return NextResponse.json({ reservas, status, vencidas, canceladas, chaves });
 }
 
 async function limparPendencia(admin: NonNullable<ReturnType<typeof createAdminClient>>, codigo: string) {

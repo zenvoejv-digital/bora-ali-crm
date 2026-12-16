@@ -13,7 +13,7 @@ const payload = {
     autorizacao: "", menor: null,
   },
   acompanhantes: [
-    { nome: "Ana Souza", rg: "", cpf: "", nascimento: "10/03/2015", idade: 11, valor: 250, autorizacao: "Menor: autorização dos pais", menor: { vinculo: "pais", responsavel: null }, embarque: "Salto · Rodoviária" },
+    { nome: "Ana Souza", rg: "", cpf: "", nascimento: "10/03/2015", idade: 11, valor: 250, autorizacao: "Menor: autorização dos pais", menor: { vinculo: "pai", responsavel: null }, embarque: "Salto · Rodoviária" },
   ],
   pagamento: { forma: "Pix", parcelas: 1, total: 500, sinal: 250, quitar: false, agora: 250 },
   saude: "", observacoes: "Janela", aceitaNovidades: true, prazoSinal: "2026-12-17T15:47:42Z",

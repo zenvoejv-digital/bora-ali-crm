@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirModulo } from "@/lib/sessao";
-import { novoStatusDaLinha, STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
-import { statusParaPlanilha } from "@/lib/planilha";
+import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
+import { anotar, linhasDaReserva, mudarStatus, receberComprovante } from "@/lib/reserva-servidor";
+import { MAX_COMPROVANTE, TIPOS_COMPROVANTE } from "@/lib/comprovante";
 
 /**
  * Muda o status da reserva no CRM (todos os passageiros) e leva para a planilha, que confirma a reserva
@@ -22,38 +22,79 @@ export async function mudarStatusReserva(codigo: string, status: string): Promis
 
   // confere que a pessoa logada enxerga a reserva (RLS) antes de usar a chave do servidor
   const supabase = await createClient();
-  const { data: linhas } = await supabase.from("reservas").select("id, status, tipo, dados").eq("codigo", codigo);
+  const { data: linhas } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
   if (!linhas?.length) return { ok: false, mensagem: "Reserva não encontrada." };
 
   const admin = createAdminClient();
   if (!admin) return { ok: false, mensagem: "Servidor sem configuração." };
-  const agora = new Date().toISOString();
-  for (const l of linhas) {
-    const st = novoStatusDaLinha(l.status, l.tipo, novo);
-    const dados = { ...((l.dados ?? {}) as Record<string, string>), Status: st, _crm_status_pendente: novo, _crm_status_em: agora, _crm_status_por: perfil.nome };
-    const { error } = await admin.from("reservas").update({ status: st, dados }).eq("id", l.id);
-    if (error) return { ok: false, mensagem: "Não foi possível salvar o status." };
-  }
+  await mudarStatus(admin, codigo, novo, perfil.nome);
   revalidatePath("/reservas");
+  revalidatePath(`/reservas/${codigo}`);
   revalidatePath("/clientes/[id]", "page");
   revalidatePath("/pacotes");
-
-  // a planilha leva ~20 s (confirmação, quitação, grupos): vai depois da resposta, sem prender a tela.
-  // Se falhar, o reenvio de 5 em 5 minutos leva de novo.
-  after(async () => {
-    const p = await statusParaPlanilha(codigo, novo, 25_000);
-    if (!p.ok) return;
-    for (const l of linhas) {
-      const { data: atual } = await admin.from("reservas").select("dados").eq("id", l.id).maybeSingle();
-      const d = { ...((atual?.dados ?? {}) as Record<string, string>) };
-      if (d._crm_status_pendente !== novo) continue; // mudou de novo nesse meio tempo
-      delete d._crm_status_pendente;
-      d._crm_status_ok = new Date().toISOString();
-      await admin.from("reservas").update({ dados: d }).eq("id", l.id);
-    }
-  });
   return {
     ok: true,
-    mensagem: novo === "Sinal pago" || novo === "Pago" ? "Status salvo. A planilha prepara a confirmação para o cliente em instantes." : "Status salvo.",
+    mensagem: novo === "Sinal pago" || novo === "Pago" ? "Status salvo. Mande a confirmação ao cliente pelo WhatsApp." : "Status salvo.",
   };
+}
+
+const CODIGO = /^BA-[A-Z0-9]{4,8}$/;
+
+async function contratanteDe(codigo: string) {
+  const admin = createAdminClient();
+  if (!admin) throw new Error("Servidor sem configuração.");
+  const linhas = await linhasDaReserva(admin, codigo);
+  return { admin, linhas, c: linhas.find((l) => /^Contratante/.test(l.tipo ?? "")) };
+}
+
+/** Gestor anexa o comprovante que chegou pelo WhatsApp (fica guardado no CRM). */
+export async function anexarComprovante(_: { ok: boolean; mensagem: string } | null, dados: FormData): Promise<{ ok: boolean; mensagem: string }> {
+  const perfil = await exigirModulo("reservas");
+  const codigo = String(dados.get("codigo") ?? "");
+  const arq = dados.get("arquivo");
+  if (!CODIGO.test(codigo)) return { ok: false, mensagem: "Reserva inválida." };
+  if (!(arq instanceof File) || !arq.size) return { ok: false, mensagem: "Escolha a foto ou o PDF do comprovante." };
+  const ext = TIPOS_COMPROVANTE[arq.type];
+  if (!ext) return { ok: false, mensagem: "Envie foto (JPG, PNG, WEBP) ou PDF." };
+  if (arq.size > MAX_COMPROVANTE) return { ok: false, mensagem: "Arquivo grande demais (máximo 8 MB)." };
+  const supabase = await createClient();
+  const { data: vis } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
+  if (!vis?.length) return { ok: false, mensagem: "Reserva não encontrada." };
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, mensagem: "Servidor sem configuração." };
+  const r = await receberComprovante(admin, codigo, new Uint8Array(await arq.arrayBuffer()), arq.type, ext, perfil.nome, "crm");
+  revalidatePath(`/reservas/${codigo}`);
+  revalidatePath("/reservas");
+  if (!r.ok) return { ok: false, mensagem: "Não foi possível guardar o comprovante." };
+  return { ok: true, mensagem: `Comprovante guardado. Reserva: ${r.status}. O valor é conferido em instantes.` };
+}
+
+/** Gestor conferiu o Pix no Bradesco. */
+export async function marcarPixConferido(codigo: string, conferido: boolean): Promise<void> {
+  const perfil = await exigirModulo("reservas");
+  if (perfil.papel === "vendedor" || !CODIGO.test(codigo)) return;
+  const { admin, c } = await contratanteDe(codigo);
+  if (c) await anotar(admin, c.id, { _crm_pix_conferido: conferido, _crm_pix_conferido_por: perfil.nome, _crm_pix_conferido_em: new Date().toISOString() });
+  revalidatePath(`/reservas/${codigo}`);
+}
+
+/** Pedir ou não a autorização de um menor (sim, não ou automático pela regra). */
+export async function escolherAutorizacao(codigo: string, ordem: number, escolha: "sim" | "nao" | "auto"): Promise<void> {
+  const perfil = await exigirModulo("reservas");
+  if (perfil.papel === "vendedor" || !CODIGO.test(codigo)) return;
+  const { admin, linhas } = await contratanteDe(codigo);
+  const l = linhas.find((x) => x.ordem === ordem);
+  if (!l) return;
+  if (escolha === "auto") await anotar(admin, l.id, { _crm_autorizacao_por: perfil.nome }, ["_crm_autorizacao_exigir"]);
+  else await anotar(admin, l.id, { _crm_autorizacao_exigir: escolha, _crm_autorizacao_por: perfil.nome });
+  revalidatePath(`/reservas/${codigo}`);
+}
+
+export async function marcarAutorizacaoEntregue(codigo: string, ordem: number, entregue: boolean): Promise<void> {
+  await exigirModulo("reservas");
+  if (!CODIGO.test(codigo)) return;
+  const { admin, linhas } = await contratanteDe(codigo);
+  const l = linhas.find((x) => x.ordem === ordem);
+  if (l) await anotar(admin, l.id, { _crm_autorizacao_entregue: entregue });
+  revalidatePath(`/reservas/${codigo}`);
 }

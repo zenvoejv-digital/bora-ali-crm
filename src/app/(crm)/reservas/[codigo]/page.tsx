@@ -1,0 +1,220 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Baby, ExternalLink, FileSignature, MessageCircle, Printer, Receipt } from "lucide-react";
+import { CabecalhoPagina } from "@/components/cabecalho-pagina";
+import { exigirModulo } from "@/lib/sessao";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { chaveDaReserva, linhasDaReserva, viagemDa, type ComprovanteGuardado } from "@/lib/reserva-servidor";
+import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, quitarAte } from "@/lib/contrato";
+import { autorizacoesDaReserva } from "@/lib/autorizacao";
+import { linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
+import { StatusReservaSelect } from "../status-reserva";
+import { AnexarComprovante, AutorizacaoEntregue, CopiarLink, EscolhaAutorizacao, PixConferido } from "./partes";
+
+export const metadata: Metadata = { title: "Reserva" };
+
+const COR: Record<string, string> = {
+  "Aguardando sinal": "bg-amber-100 text-amber-800",
+  "Sinal pago": "bg-sky-100 text-sky-800",
+  Pago: "bg-emerald-100 text-emerald-800",
+  "Prazo vencido": "bg-red-100 text-red-800",
+  Cancelada: "bg-slate-200 text-slate-600",
+};
+const CRM = "https://crm.boraaliexcursoes.com.br";
+
+export default async function ReservaPage({ params }: PageProps<"/reservas/[codigo]">) {
+  const perfil = await exigirModulo("reservas");
+  const gestao = perfil.papel !== "vendedor";
+  const codigo = decodeURIComponent((await params).codigo).toUpperCase();
+  if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo)) notFound();
+  // a equipe precisa enxergar a reserva (RLS) antes de o servidor ler os documentos
+  const supabase = await createClient();
+  const { data: vis } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
+  const admin = createAdminClient();
+  if (!vis?.length || !admin) notFound();
+
+  const linhas = await linhasDaReserva(admin, codigo);
+  const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
+  if (!c) notFound();
+  const d = c.dados;
+  const [k, { viagem, dia }] = await Promise.all([chaveDaReserva(admin, linhas), viagemDa(admin, c.viagem_id)]);
+  const status = c.status ?? "";
+  const pago = status === "Sinal pago" || status === "Pago";
+  const total = numeroBr(d["Total da reserva"]) || numeroBr(c.total_reserva);
+  const sinal = numeroBr(d["Sinal (50%)"]);
+  const quitar = quitarAte(d);
+  const prazoSinal = String(d._crm_prazo ?? "") ? new Date(String(d._crm_prazo)) : lerDataBr(d["Prazo do sinal"]);
+  const comprovantes = (Array.isArray(d._crm_comprovantes) ? d._crm_comprovantes : []) as ComprovanteGuardado[];
+  const comprovanteDaPlanilha = String(d._comprovante_url ?? "");
+  const contratoEm = String(d._crm_contrato_em ?? "") ? new Date(String(d._crm_contrato_em)) : lerDataBr(d["Contrato assinado em"]);
+  const linkCt = k ? linkContratoSite(codigo, k) : "";
+  const conf = pago ? mensagemConfirmacao(linhas, k) : null;
+  const menores = autorizacoesDaReserva(linhas, dia);
+  const tel = telWa(d.Telefone);
+  const q = (extra = "") => `c=${encodeURIComponent(codigo)}&k=${encodeURIComponent(k)}${extra}`;
+
+  return (
+    <>
+      <Link href="/reservas" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-primaria">
+        <ArrowLeft className="size-4" aria-hidden /> Reservas
+      </Link>
+      <CabecalhoPagina
+        titulo={`${String(d.Nome ?? c.nome ?? "")} · ${codigo}`}
+        descricao={`${String(d.Destino ?? "")} · ${String(d.Data ?? "")}${dia ? ` (${dia})` : ""} · embarque ${String(d.Embarque ?? "—")} · ${linhas.filter((l) => l.status !== "Cancelada").length} passageiro(s)`}
+        acoes={
+          tel ? (
+            <a href={`https://wa.me/${tel}`} target="_blank" rel="noopener noreferrer" className="botao-secundario">
+              <MessageCircle className="size-4" aria-hidden /> WhatsApp
+            </a>
+          ) : null
+        }
+      />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-6">
+          <section className="cartao p-5" aria-label="Situação">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="text-xs text-slate-500">Situação</p>
+                {gestao ? <StatusReservaSelect codigo={codigo} status={status} cor={COR[status] ?? "bg-slate-100 text-slate-700"} /> : <span className={`selo ${COR[status] ?? ""}`}>{status}</span>}
+              </div>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+                <div><dt className="text-xs text-slate-500">Total</dt><dd className="font-semibold">{brl(total)}</dd></div>
+                <div><dt className="text-xs text-slate-500">Sinal</dt><dd className="font-semibold">{brl(sinal)}</dd></div>
+                <div><dt className="text-xs text-slate-500">Pagamento</dt><dd>{String(d.Pagamento ?? "—")}{String(d["Pagar agora"] ?? "").startsWith("Valor total") ? " · quitar já" : ""}</dd></div>
+                <div>
+                  <dt className="text-xs text-slate-500">{status === "Aguardando sinal" ? "Prazo do sinal" : "Quitar até"}</dt>
+                  <dd>{status === "Aguardando sinal" ? (prazoSinal ? fmtDataHoraSP(prazoSinal) : "—") : status === "Pago" ? "Quitado" : quitar ? fmtDataSP(quitar) : "—"}</dd>
+                </div>
+              </dl>
+            </div>
+            {String(d["Observações"] ?? "") ? <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{String(d["Observações"])}</p> : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {conf?.tel ? (
+                <a href={linkWa(conf.tel, conf.texto)} target="_blank" rel="noopener noreferrer" className="botao-primario">
+                  <MessageCircle className="size-4" aria-hidden /> Mandar confirmação{contratoEm ? "" : " + contrato"}
+                </a>
+              ) : null}
+              {status === "Sinal pago" && tel ? (
+                <a href={linkWa(tel, mensagemCobrarRestante(c, quitar))} target="_blank" rel="noopener noreferrer" className="botao-secundario">
+                  Lembrar do restante
+                </a>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="cartao p-5" aria-label="Passageiros">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Passageiros</h2>
+            <ul className="divide-y divide-slate-100 text-sm">
+              {linhas.map((l) => (
+                <li key={l.id} className={`flex flex-wrap items-center justify-between gap-2 py-2 ${l.status === "Cancelada" ? "text-slate-400 line-through" : ""}`}>
+                  <span><b className="font-medium text-slate-900">{String(l.dados.Nome ?? l.nome ?? "")}</b> <span className="text-xs text-slate-500">· {/^Contratante/.test(l.tipo ?? "") ? "contratante" : "acompanhante"}{String(l.dados.Nascimento ?? "") ? ` · nasc. ${String(l.dados.Nascimento)}` : ""}</span></span>
+                  <span className="text-xs text-slate-500">{String(l.dados.Embarque ?? "")} · {brl(numeroBr(l.dados["Valor do passageiro"]))}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {menores.length ? (
+            <section className="cartao p-5" aria-label="Menores de idade">
+              <h2 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Baby className="size-4" aria-hidden /> Menores de idade</h2>
+              <p className="mb-3 text-xs text-slate-500">A autorização só é pedida quando é necessária. Você pode mudar em cada menor.</p>
+              <ul className="space-y-3">
+                {menores.map((m) => {
+                  const linkAut = `${CRM}/documento/autorizacao?${q(`&o=${m.ordem}`)}`;
+                  const telResp = telWa(linhas.find((l) => l.ordem === m.ordem)?.dados["Responsável (telefone)"]) || tel;
+                  return (
+                    <li key={m.ordem} className="rounded-xl bg-slate-50 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-medium text-slate-900">{m.nome} <span className="text-xs font-normal text-slate-500">· {m.idade} anos na viagem</span></p>
+                        <span className={`selo ${m.exigir ? (m.pendente.length ? "bg-red-100 text-red-800" : m.entregue ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800") : "bg-slate-200 text-slate-600"}`}>
+                          {m.exigir ? (m.pendente.length ? "Faltam dados" : m.entregue ? "Autorização entregue" : "Autorização a entregar") : "Sem autorização"}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">{m.motivo}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-3">
+                        <EscolhaAutorizacao codigo={codigo} ordem={m.ordem} escolha={m.escolhaDoGestor} pode={gestao} />
+                        {m.exigir && !m.pendente.length ? (
+                          <>
+                            <a href={`/documento/autorizacao?${q(`&o=${m.ordem}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primaria hover:underline">
+                              <Printer className="size-3.5" aria-hidden /> Imprimir
+                            </a>
+                            {telResp ? (
+                              <a href={linkWa(telResp, mensagemAutorizacao(m.nome, m.quemAssina, linkAut))} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primaria hover:underline">
+                                <MessageCircle className="size-3.5" aria-hidden /> Mandar para {m.quemAssina.split(" ")[0] || "o responsável"}
+                              </a>
+                            ) : null}
+                            <AutorizacaoEntregue codigo={codigo} ordem={m.ordem} entregue={m.entregue} />
+                          </>
+                        ) : null}
+                      </div>
+                      {m.exigir && m.pendente.length ? <p className="mt-2 text-xs text-red-700">Falta: {m.pendente.join(", ")}. Peça ao cliente e complete na ficha.</p> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="space-y-6">
+          <section className="cartao p-5" aria-label="Comprovantes">
+            <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Receipt className="size-4" aria-hidden /> Comprovantes do Pix</h2>
+            {comprovantes.length || comprovanteDaPlanilha ? (
+              <ul className="mb-3 space-y-2 text-sm">
+                {comprovantes.map((x, i) => (
+                  <li key={x.caminho} className="rounded-lg bg-slate-50 px-3 py-2">
+                    <a href={`/documento/comprovante?${q(`&i=${i}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primaria hover:underline">
+                      Abrir comprovante <ExternalLink className="size-3" aria-hidden />
+                    </a>
+                    <p className="text-xs text-slate-500">{fmtDataHoraSP(new Date(x.em))} · {x.por}</p>
+                    <p className={`text-xs ${x.leitura.startsWith("✓") ? "text-emerald-700" : x.leitura.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{x.leitura}</p>
+                  </li>
+                ))}
+                {comprovanteDaPlanilha ? (
+                  <li className="rounded-lg bg-slate-50 px-3 py-2">
+                    <a href={comprovanteDaPlanilha} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primaria hover:underline">Comprovante (pasta do Drive) <ExternalLink className="size-3" aria-hidden /></a>
+                    {String(d._comprovante_leitura ?? "") ? <p className="text-xs text-slate-500">{String(d._comprovante_leitura)}</p> : null}
+                  </li>
+                ) : null}
+              </ul>
+            ) : (
+              <p className="mb-3 text-sm text-slate-500">Nenhum comprovante ainda.</p>
+            )}
+            <AnexarComprovante codigo={codigo} />
+            {comprovantes.length || comprovanteDaPlanilha ? (
+              <div className="mt-3"><PixConferido codigo={codigo} conferido={d._crm_pix_conferido === true || d["Pix conferido"] === true || String(d["Pix conferido"]).toUpperCase() === "TRUE"} pode={gestao} /></div>
+            ) : null}
+          </section>
+
+          <section className="cartao p-5" aria-label="Contrato">
+            <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-slate-900"><FileSignature className="size-4" aria-hidden /> Contrato</h2>
+            {contratoEm ? (
+              <>
+                <p className="text-sm text-emerald-700">Assinado em {fmtDataHoraSP(contratoEm)}{String(d._crm_contrato_nome ?? "") ? ` por ${String(d._crm_contrato_nome)}` : ""}.</p>
+                <a href={`/documento/contrato?${q()}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primaria hover:underline">
+                  Ver contrato assinado <ExternalLink className="size-3" aria-hidden />
+                </a>
+              </>
+            ) : pago ? (
+              <>
+                <p className="text-sm text-amber-700">Aguardando a assinatura do cliente.</p>
+                {linkCt ? <div className="mt-2 flex flex-wrap gap-2"><CopiarLink texto={linkCt} rotulo="Copiar link do contrato" /><a href={linkCt} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">Ver como o cliente vê <ExternalLink className="size-3" aria-hidden /></a></div> : null}
+              </>
+            ) : (
+              <p className="text-sm text-slate-500">O contrato libera para o cliente assim que o sinal for pago.</p>
+            )}
+          </section>
+          {viagem ? (
+            <p className="text-xs text-slate-500">
+              Viagem: <Link href={`/pacotes/${encodeURIComponent(viagem.id)}`} className="text-primaria hover:underline">{viagem.destino}</Link> ·{" "}
+              <Link href={`/pacotes/${encodeURIComponent(viagem.id)}/embarque`} className="text-primaria hover:underline">lista de embarque</Link>
+            </p>
+          ) : null}
+        </aside>
+      </div>
+    </>
+  );
+}

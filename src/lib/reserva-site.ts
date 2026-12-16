@@ -69,7 +69,16 @@ export const reservaSiteSchema = z.object({
 });
 export type ReservaSite = z.infer<typeof reservaSiteSchema>;
 
-const VINC_ROTULO: Record<string, string> = { pais: "Pai ou mãe", tutor: "Responsável legal", outro: "Outro adulto" };
+/** Mesmos rótulos da planilha (VINC_ROTULO do Apps Script). */
+export const VINC_ROTULO: Record<string, string> = {
+  pai: "Pai ou mãe",
+  resp: "Responsável legal",
+  parente: "Parente",
+  outro: "Outra pessoa",
+  junto: "Viaja com o responsável",
+  acomp: "Viaja com adulto da reserva",
+  sozinho: "Viaja só com o grupo",
+};
 
 const moeda = (v: number) => (v || v === 0 ? `R$ ${v.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}` : "");
 

@@ -55,3 +55,18 @@ export async function statusParaPlanilha(codigo: string, status: string, tempoMs
   if (!token) return { ok: false, erro: "token da planilha não configurado" };
   return postar({ tipo: "crm", acao: "status", codigo, status, token }, tempoMs);
 }
+
+/** Chaves dos links de contrato/comprovante que a planilha já mandou aos clientes (HMAC guardado lá). */
+export async function chavesDaPlanilha(codigos: string[], tempoMs = 25_000): Promise<Record<string, string>> {
+  const token = await tokenPlanilha();
+  if (!token || !codigos.length) return {};
+  const r = (await postar({ tipo: "crm", acao: "chaves", codigos: codigos.slice(0, 500), token }, tempoMs)) as RespostaPlanilha & { chaves?: Record<string, string> };
+  return r.ok && r.chaves ? r.chaves : {};
+}
+
+/** Anota na planilha (cópia de segurança) o que aconteceu no CRM: contrato assinado, comprovante recebido. */
+export async function anotarNaPlanilha(codigo: string, info: { contrato_em?: string; contrato_url?: string; comprovante_url?: string }, tempoMs = 25_000) {
+  const token = await tokenPlanilha();
+  if (!token) return { ok: false };
+  return postar({ tipo: "crm", acao: "anotar", codigo, ...info, token }, tempoMs);
+}

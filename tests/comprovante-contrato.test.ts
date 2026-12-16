@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { conferirValor, valoresDoTexto } from "@/lib/comprovante";
+import { contratoHtml, dadosContrato, nomeConfere, numeroBr, prazoQuitacao, textoQuitacao, type LinhaReserva } from "@/lib/contrato";
+import { autorizacoesDaReserva } from "@/lib/autorizacao";
+
+describe("comprovante", () => {
+  it("lê valores e confere com sinal/total", () => {
+    const t = "Comprovante Pix\nValor R$ 1.300,00\nTarifa R$ 0,00\nData 16/12/2026";
+    expect(valoresDoTexto(t)).toEqual([1300]);
+    expect(conferirValor([1300], 650, 1300)).toMatchObject({ confere: "total" });
+    expect(conferirValor(valoresDoTexto("VALOR: 650,00"), 650, 1300)).toMatchObject({ confere: "sinal", texto: "✓ R$ 650,00 confere com o sinal." });
+    expect(conferirValor([600], 650, 1300).texto).toMatch(/^⚠/);
+    expect(conferirValor([], 650, 1300).confere).toBeNull();
+  });
+});
+
+const linha = (o: Partial<LinhaReserva> & { dados: Record<string, unknown> }): LinhaReserva => ({
+  codigo: "BA-T1", ordem: 1, status: "Sinal pago", tipo: "Contratante", nome: null, viagem_id: "x", total_reserva: null, ...o,
+});
+
+describe("contrato", () => {
+  const linhas = [
+    linha({ dados: { Nome: "Maria Souza", CPF: "529.982.247-25", Telefone: "(11) 98888-7777", Destino: "Ilhabela", Data: "02/01", Embarque: "Salto", Pagamento: "Pix", Parcelas: "1", "Total da reserva": "R$ 500,00", "Sinal (50%)": "R$ 250,00", "Sinal pago em": "16/12/2026 12:00", "Quitar até": "23/12/2026", "WhatsApp que recebeu": "5511995383275" } }),
+    linha({ ordem: 2, tipo: "Acompanhante de Maria", dados: { Nome: "Ana Souza", Nascimento: "10/03/2015", Data: "02/01" } }),
+    linha({ ordem: 3, tipo: "Acompanhante de Maria", status: "Cancelada", dados: { Nome: "João" } }),
+  ];
+  it("monta os dados como a planilha", () => {
+    const d = dadosContrato(linhas, { data_ida: "2027-01-02", local: "Ilhabela - SP", inclusos: null, nao_inclusos: null, grupo_minimo: 30 } as never, "Sábado")!;
+    expect(d).toMatchObject({ nome: "Maria Souza", qtd: 2, passageiros: ["Maria Souza", "Ana Souza"], total: "R$ 500,00", data: "02/01 · Sábado", destino: "Ilhabela (Ilhabela - SP)", atendente: "5511995383275", grupoMinimo: "30" });
+    expect(d.forma).toBe("Pix · sinal de R$ 250,00 pago em 16/12/2026 + restante de R$ 250,00");
+    expect(d.quitacao).toMatch(/^Até 23\/12\/2026 \(10 dias antes/);
+    const h = contratoHtml(d);
+    expect(h).toContain("<b>30</b> passageiros");
+    expect(h).toContain("11. PROTEÇÃO DE DADOS PESSOAIS");
+    expect(h).toContain("12. REGISTROS FOTOGRÁFICOS");
+  });
+  it("prazo de quitação: 10 dias antes; em cima, 2 dias sem passar da véspera", () => {
+    const inicio = new Date("2027-01-02T00:00:00-03:00");
+    expect(textoQuitacao(prazoQuitacao(new Date("2026-12-01T10:00:00-03:00"), inicio))).toMatch(/^Até 23\/12\/2026/);
+    expect(prazoQuitacao(new Date("2026-12-28T10:00:00-03:00"), inicio)?.toISOString()).toBe("2026-12-31T02:59:00.000Z");
+    expect(prazoQuitacao(new Date("2027-01-01T10:00:00-03:00"), inicio)).toBeNull();
+  });
+  it("nome digitado e valores", () => {
+    expect(nomeConfere("maria de souza", "Maria Souza")).toBe(true);
+    expect(nomeConfere("Maria", "Maria Souza")).toBe(false);
+    expect(numeroBr("R$ 1.300,00")).toBe(1300);
+  });
+});
+
+describe("autorização de menor", () => {
+  const base = { Destino: "Ilhabela", Data: "02/01", Nome: "Maria Souza", RG: "1", CPF: "2", Telefone: "(11) 9", Embarque: "Salto" };
+  it("com o pai junto não é exigida; com outra pessoa, menor de 16, é", () => {
+    const comPai = autorizacoesDaReserva([
+      linha({ dados: base }),
+      linha({ ordem: 2, tipo: "Acompanhante de Maria", dados: { Nome: "Ana Souza", Nascimento: "10/03/2015", Data: "02/01", "Contratante é (menor)": "Pai ou mãe" } }),
+    ]);
+    expect(comPai).toHaveLength(1);
+    expect(comPai[0]).toMatchObject({ necessariaPorLei: false, exigir: false, pendente: [] });
+    expect(comPai[0].html).toContain("AUTORIZO");
+    const outra = autorizacoesDaReserva([
+      linha({ dados: base }),
+      linha({ ordem: 2, tipo: "Acompanhante de Maria", dados: { Nome: "Ana Souza", Nascimento: "10/03/2015", Data: "02/01", "Contratante é (menor)": "Outra pessoa", _crm_autorizacao_exigir: "nao" } }),
+    ]);
+    expect(outra[0]).toMatchObject({ necessariaPorLei: true, exigir: false, escolhaDoGestor: false });
+    expect(outra[0].pendente).toContain("nome do responsável");
+  });
+});
