@@ -9,6 +9,12 @@ export function StatusReservaSelect({ codigo, status, cor }: { codigo: string; s
   const [atual, setAtual] = useState(status);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [salvando, iniciar] = useTransition();
+  // status mudou fora daqui (planilha, prazo vencido sozinho): acompanha
+  const [ultimo, setUltimo] = useState(status);
+  if (status !== ultimo && !salvando) {
+    setUltimo(status);
+    setAtual(status);
+  }
   return (
     <div className="min-w-36">
       <select

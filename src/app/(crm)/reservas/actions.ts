@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirModulo } from "@/lib/sessao";
@@ -37,16 +38,22 @@ export async function mudarStatusReserva(codigo: string, status: string): Promis
   revalidatePath("/clientes/[id]", "page");
   revalidatePath("/pacotes");
 
-  const p = await statusParaPlanilha(codigo, novo, 20_000);
-  if (p.ok) {
+  // a planilha leva ~20 s (confirmação, quitação, grupos): vai depois da resposta, sem prender a tela.
+  // Se falhar, o reenvio de 5 em 5 minutos leva de novo.
+  after(async () => {
+    const p = await statusParaPlanilha(codigo, novo, 25_000);
+    if (!p.ok) return;
     for (const l of linhas) {
       const { data: atual } = await admin.from("reservas").select("dados").eq("id", l.id).maybeSingle();
       const d = { ...((atual?.dados ?? {}) as Record<string, string>) };
+      if (d._crm_status_pendente !== novo) continue; // mudou de novo nesse meio tempo
       delete d._crm_status_pendente;
       d._crm_status_ok = new Date().toISOString();
       await admin.from("reservas").update({ dados: d }).eq("id", l.id);
     }
-    return { ok: true, mensagem: novo === "Sinal pago" || novo === "Pago" ? "Status salvo. A planilha já preparou a confirmação para o cliente." : "Status salvo." };
-  }
-  return { ok: true, mensagem: "Status salvo no CRM. A planilha recebe em até 5 minutos." };
+  });
+  return {
+    ok: true,
+    mensagem: novo === "Sinal pago" || novo === "Pago" ? "Status salvo. A planilha prepara a confirmação para o cliente em instantes." : "Status salvo.",
+  };
 }

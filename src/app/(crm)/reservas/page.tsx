@@ -48,7 +48,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
     <>
       <CabecalhoPagina
         titulo="Reservas e viagens"
-        descricao="Tudo o que entra pelo site, copiado da planilha a cada 10 minutos. Os comprovantes (foto ou PDF) são lidos sozinhos e o valor é conferido com o sinal/total. Para mudar uma reserva, use a planilha: a mudança aparece aqui em seguida."
+        descricao="Tudo o que entra pelo site chega aqui na hora. Mude o status direto na lista: a planilha (cópia de segurança) recebe a mudança sozinha e prepara a confirmação para o cliente. Os comprovantes (foto ou PDF) são lidos sozinhos e o valor é conferido com o sinal/total."
         acoes={
           <a href={PLANILHA} target="_blank" rel="noopener noreferrer" className="botao-secundario">
             <FileSpreadsheet className="size-4" aria-hidden /> Abrir a planilha
@@ -187,7 +187,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                         </ul>
                       ) : null}
                     </td>
-                    <td className="px-5 py-3">{podeMudar ? <StatusReservaSelect key={`${r.codigo}-${r.status}`} codigo={r.codigo} status={r.status} cor={corStatus(r.status)} /> : <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>}</td>
+                    <td className="px-5 py-3">{podeMudar ? <StatusReservaSelect key={r.codigo} codigo={r.codigo} status={r.status} cor={corStatus(r.status)} /> : <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>}</td>
                     <td className="px-5 py-3">
                       <p className="text-slate-800">{formatarMoeda(r.total)}</p>
                       <p className="text-xs text-slate-500">
