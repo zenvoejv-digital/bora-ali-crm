@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { cronAutorizado } from "@/lib/cron-auth";
+import { reservaParaPlanilha, statusParaPlanilha } from "@/lib/planilha";
+
+/** A cada 5 minutos (pg_cron): reenvia para a planilha reservas e status que não chegaram lá. */
+export async function POST(req: Request) {
+  const admin = createAdminClient();
+  if (!admin) return NextResponse.json({ erro: "sem configuração" }, { status: 503 });
+  if (!(await cronAutorizado(req, admin)).ok) return NextResponse.json({ erro: "não autorizado" }, { status: 401 });
+
+  const desde = new Date(Date.now() - 3 * 86400_000).toISOString();
+  let reservas = 0;
+  let status = 0;
+
+  const { data: pend } = await admin
+    .from("reservas")
+    .select("codigo, dados")
+    .eq("ordem", 1)
+    .eq("dados->>_crm_planilha", "pendente")
+    .gte("recebido_em", desde)
+    .limit(10);
+  for (const r of pend ?? []) {
+    const dados = (r.dados ?? {}) as Record<string, string>;
+    let envio: unknown;
+    try {
+      envio = JSON.parse(dados._crm_envio ?? "");
+    } catch {
+      continue;
+    }
+    const p = await reservaParaPlanilha(envio, 20_000);
+    if (!p.ok) continue;
+    const novo: Record<string, string> = { ...dados, _crm_planilha: "ok", _crm_k: p.k ?? "" };
+    if (p.link) novo["Link de pagamento"] = p.link;
+    delete novo._crm_envio;
+    await admin.from("reservas").update({ dados: novo }).eq("codigo", r.codigo).eq("ordem", 1);
+    reservas++;
+  }
+
+  const { data: st } = await admin.from("reservas").select("codigo, status, dados").eq("ordem", 1).not("dados->_crm_status_pendente", "is", null).limit(20);
+  for (const r of st ?? []) {
+    const dados = (r.dados ?? {}) as Record<string, string>;
+    const p = await statusParaPlanilha(r.codigo, dados._crm_status_pendente || r.status || "", 20_000);
+    if (!p.ok) continue;
+    await limparPendencia(admin, r.codigo);
+    status++;
+  }
+  return NextResponse.json({ reservas, status });
+}
+
+async function limparPendencia(admin: NonNullable<ReturnType<typeof createAdminClient>>, codigo: string) {
+  const { data } = await admin.from("reservas").select("id, dados").eq("codigo", codigo);
+  for (const l of data ?? []) {
+    const d = { ...((l.dados ?? {}) as Record<string, string>) };
+    delete d._crm_status_pendente;
+    d._crm_status_ok = new Date().toISOString();
+    await admin.from("reservas").update({ dados: d }).eq("id", l.id);
+  }
+}

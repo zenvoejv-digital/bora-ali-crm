@@ -10,13 +10,15 @@ import { getModulo } from "@/lib/permissoes";
 import { agruparViagens, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA } from "@/lib/reservas";
 import { formatarData, formatarMoeda } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
+import { StatusReservaSelect } from "./status-reserva";
 
 export const metadata: Metadata = { title: getModulo("reservas").titulo };
 
 const PLANILHA = "https://docs.google.com/spreadsheets/d/1gNH19fqqjSq7GwhJHXmd6I3t8VlwVL8pQ99JjrkZ0dk/edit";
 
 export default async function ReservasPage({ searchParams }: PageProps<"/reservas">) {
-  await exigirModulo("reservas");
+  const perfil = await exigirModulo("reservas");
+  const podeMudar = perfil.papel !== "vendedor";
   const params = await searchParams;
   const todas = await listarReservas();
   const viagens = agruparViagens(todas);
@@ -185,7 +187,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                         </ul>
                       ) : null}
                     </td>
-                    <td className="px-5 py-3"><span className={`selo ${corStatus(r.status)}`}>{r.status}</span></td>
+                    <td className="px-5 py-3">{podeMudar ? <StatusReservaSelect key={`${r.codigo}-${r.status}`} codigo={r.codigo} status={r.status} cor={corStatus(r.status)} /> : <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>}</td>
                     <td className="px-5 py-3">
                       <p className="text-slate-800">{formatarMoeda(r.total)}</p>
                       <p className="text-xs text-slate-500">
