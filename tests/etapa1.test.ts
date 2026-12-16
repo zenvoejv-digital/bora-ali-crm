@@ -98,3 +98,13 @@ describe("menu lateral", () => {
     expect(itemAtivo("/clientes-x", "/clientes")).toBe(false);
   });
 });
+
+describe("rotas públicas dos avisos", () => {
+  it("cron, service worker e manifest abrem sem login (cron é protegido por token)", () => {
+    expect(isRotaPublica("/api/cron/lembretes")).toBe(true);
+    expect(isRotaPublica("/sw.js")).toBe(true);
+    expect(isRotaPublica("/manifest.webmanifest")).toBe(true);
+    expect(isRotaPublica("/api/push")).toBe(false);
+    expect(isRotaPublica("/api/lembretes")).toBe(false);
+  });
+});

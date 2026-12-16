@@ -15,6 +15,7 @@ import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { adicionarViagemAntiga, apagarViagemAntiga, editarCliente, registrarAtendimento } from "../actions";
 import { concluirItem } from "../../agenda/actions";
+import { JuntarCom } from "./juntar-com";
 
 export const metadata: Metadata = { title: "Ficha do cliente" };
 
@@ -38,6 +39,18 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
     supabase.from("negociacoes").select("id, titulo, etapa_id, destino, valor_estimado, criado_em").eq("cliente_id", id).order("criado_em", { ascending: false }),
     supabase.from("funil_etapas").select("id, nome, cor"),
   ]);
+  const podeJuntar = perfil.papel === "admin" || perfil.papel === "gestor";
+  const outrosClientes = podeJuntar
+    ? ((await supabase.from("clientes").select("id, nome, cpf, telefone, cidade, criado_em").order("nome").limit(5000)).data ?? []).map((o) => ({
+        id: o.id as number,
+        nome: o.nome as string,
+        cpfFinal: o.cpf ? String(o.cpf).slice(-2) : null,
+        telefone: (o.telefone as string | null) ?? null,
+        cidade: (o.cidade as string | null) ?? null,
+        criadoEm: o.criado_em as string,
+      }))
+    : [];
+  const criadoEm = outrosClientes.find((o) => o.id === id)?.criadoEm ?? "";
   const etapaPorId = new Map((etapas.data ?? []).map((e) => [e.id, e]));
   const negociacoes = negs.data ?? [];
 
@@ -50,6 +63,12 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
       <Link href="/clientes" className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-primaria">
         <ArrowLeft className="size-4" aria-hidden /> Clientes
       </Link>
+
+      {sp.juntado ? (
+        <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          Cadastros juntados. Esta é a ficha que ficou (a mais antiga), com tudo o que estava no repetido.
+        </p>
+      ) : null}
 
       {sp.novo ? (
         <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
@@ -272,6 +291,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                 </label>
               </FormAcao>
             </details>
+            {podeJuntar ? <JuntarCom clienteId={c.id} criadoEm={criadoEm} opcoes={outrosClientes} /> : null}
           </section>
         </aside>
       </div>

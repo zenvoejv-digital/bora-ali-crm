@@ -7,10 +7,11 @@ import { carregarLembretes } from "@/lib/lembretes-servidor";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
-import { createClient } from "@/lib/supabase/server";
 import { CANAIS, formatarDiaHora, listarAtendimentos, NOME_CANAL, type Canal } from "@/lib/atendimentos";
 import { formatarData, tempoRelativo } from "@/lib/formato";
 import { registrarAtendimento } from "../clientes/actions";
+import { BuscaCliente } from "@/components/busca-cliente";
+import { opcoesDeClientes } from "@/lib/opcoes-cliente";
 
 export const metadata: Metadata = { title: getModulo("atendimentos").titulo };
 
@@ -18,10 +19,9 @@ export default async function AtendimentosPage({ searchParams }: PageProps<"/ate
   const perfil = await exigirModulo("atendimentos");
   const params = await searchParams;
   const canal = typeof params.canal === "string" && (CANAIS as readonly string[]).includes(params.canal) ? (params.canal as Canal) : undefined;
-  const supabase = await createClient();
   const [lista, clientes, lembretes] = await Promise.all([
     listarAtendimentos({ canal, limite: 200 }),
-    supabase.from("clientes").select("id, nome").order("nome").limit(2000),
+    opcoesDeClientes(),
     carregarLembretes(perfil.userId),
   ]);
 
@@ -75,10 +75,7 @@ export default async function AtendimentosPage({ searchParams }: PageProps<"/ate
           <p className="mb-4 text-sm text-slate-500">Cliente novo? <Link href="/clientes/novo" className="font-medium text-primaria hover:underline">Cadastre primeiro</Link>.</p>
           <FormAcao acao={registrarAtendimento} botao="Registrar">
             <Campo rotulo="Cliente *">
-              <select name="cliente_id" required className="campo" defaultValue="">
-                <option value="" disabled>Escolha…</option>
-                {(clientes.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
+              <BuscaCliente opcoes={clientes} required />
             </Campo>
             <Campo rotulo="Canal">
               <select name="canal" className="campo" defaultValue="whatsapp">

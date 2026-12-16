@@ -6,6 +6,8 @@ export const metadata: Metadata = {
   title: { default: "CRM Bora Ali", template: "%s · CRM Bora Ali" },
   description: "CRM da Bora Ali Excursões",
   robots: { index: false, follow: false },
+  icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Bora Ali CRM", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

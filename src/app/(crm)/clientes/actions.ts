@@ -207,7 +207,7 @@ export async function editarCliente(_: EstadoAcao, dados: FormData): Promise<Est
 
 // ---------- atendimentos ----------
 const atendimentoSchema = z.object({
-  cliente_id: z.coerce.number().int().positive(),
+  cliente_id: z.coerce.number({ message: "Escolha o cliente na lista." }).int().positive("Escolha o cliente na lista."),
   negociacao_id: z.string().optional().transform((v) => (v && /^\d+$/.test(v) ? Number(v) : null)),
   canal: z.enum(["whatsapp", "ligacao", "presencial", "email", "instagram", "outro"]),
   resumo: z.preprocess((v) => (typeof v === "string" ? v.trim() : v), z.string().min(2, "Escreva o que foi conversado.").max(4000)),
@@ -287,4 +287,20 @@ export async function juntarRepetidos(grupos: number[][]): Promise<{ ok: boolean
   revalidatePath("/clientes/novo");
   revalidatePath("/leads");
   return { ok: true, mensagem: `${apagados} cadastro(s) repetido(s) apagado(s). Ficou o mais antigo de cada pessoa.` };
+}
+
+/** "Juntar com…" na ficha: junta dois cadastros e diz qual ficou (sempre o mais antigo). */
+export async function juntarCom(atual: number, outro: number): Promise<{ ok: boolean; mensagem: string; manteve?: number }> {
+  const perfil = await exigirModulo("clientes");
+  if (!["admin", "gestor"].includes(perfil.papel)) return { ok: false, mensagem: "Só admin ou gestor pode juntar cadastros." };
+  if (!Number.isInteger(atual) || !Number.isInteger(outro) || atual <= 0 || outro <= 0 || atual === outro) {
+    return { ok: false, mensagem: "Escolha outro cliente." };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("juntar_clientes_repetidos", { p_ids: [atual, outro] });
+  if (error) return { ok: false, mensagem: `Não consegui juntar: ${error.message}` };
+  revalidatePath("/clientes");
+  revalidatePath("/clientes/novo");
+  revalidatePath("/leads");
+  return { ok: true, mensagem: "Cadastros juntados.", manteve: Number(data) };
 }

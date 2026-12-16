@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { Bell, BellRing, CalendarClock, X } from "lucide-react";
 import { quandoRelativo, type Lembrete, type ResumoLembretes } from "@/lib/lembretes";
 import { publicarLembretes, useLembretes } from "@/components/lembretes-store";
+import { ativarPush, desativarPush, iphoneSemApp, pushAtivoNesteAparelho, sincronizarPush, suportaPush } from "@/lib/push-cliente";
 
 const INTERVALO = 3 * 60 * 1000; // confere a cada 3 minutos
 const CHAVE_AVISADOS = "bora-ali:lembretes-avisados";
@@ -55,6 +56,8 @@ function avisar(titulo: string, corpo: string, tag: string) {
  */
 function notificarNovos(r: ResumoLembretes) {
   if (!suportaNotificacao() || Notification.permission !== "granted") return;
+  // Com os avisos do servidor ligados neste aparelho, quem avisa é o servidor (evita aviso em dobro).
+  if (pushAtivoNesteAparelho()) return;
   const avisados = lerAvisados();
   const agora = Date.now();
   const novos = r.vencidos.filter((l) => !avisados[`v${l.id}`]);
@@ -93,6 +96,10 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
   const resumo = useLembretes(inicial) ?? inicial;
   const [aberto, setAberto] = useState(false);
   const [permissao, setPermissao] = useState<NotificationPermission | "indisponivel">("default");
+  const [pushAtivo, setPushAtivo] = useState(false);
+  const [iphone, setIphone] = useState(false);
+  const [ativando, setAtivando] = useState(false);
+  const [erroPush, setErroPush] = useState("");
   const caixa = useRef<HTMLDivElement>(null);
 
   const atualizar = useCallback(async () => {
@@ -125,7 +132,12 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
   useEffect(() => {
     const p = suportaNotificacao() ? Notification.permission : "indisponivel";
     // Lê a permissão do navegador depois de montar (não existe no servidor).
-    queueMicrotask(() => setPermissao(p));
+    queueMicrotask(() => {
+      setPermissao(p);
+      setIphone(iphoneSemApp());
+      setPushAtivo(pushAtivoNesteAparelho());
+    });
+    sincronizarPush().then(setPushAtivo);
     notificarNovos(inicial);
     const t = window.setInterval(atualizar, INTERVALO);
     const aoVoltar = () => document.visibilityState === "visible" && atualizar();
@@ -150,13 +162,28 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
   }, [aberto]);
 
   async function ativar() {
-    if (!suportaNotificacao()) return;
-    const p = await Notification.requestPermission();
-    setPermissao(p);
-    if (p === "granted") {
-      avisar("Avisos ativados ✅", "Você vai ser avisado quando um lembrete ou retorno vencer.", "teste");
-      notificarNovos(resumo);
+    setErroPush("");
+    setAtivando(true);
+    try {
+      if (suportaPush()) {
+        const p = await ativarPush();
+        setPermissao(p);
+        setPushAtivo(p === "granted");
+      } else if (suportaNotificacao()) {
+        const p = await Notification.requestPermission();
+        setPermissao(p);
+        if (p === "granted") notificarNovos(resumo);
+      }
+    } catch (e) {
+      setErroPush(e instanceof Error ? e.message : "Não consegui ativar os avisos.");
+    } finally {
+      setAtivando(false);
     }
+  }
+
+  async function desativar() {
+    await desativarPush();
+    setPushAtivo(false);
   }
 
   const vencidos = resumo.vencidos.length;
@@ -193,13 +220,23 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
             </button>
           </div>
 
-          {permissao === "default" ? (
-            <button type="button" onClick={ativar} className="mb-2 w-full rounded-xl bg-primaria/10 px-3 py-2 text-left text-xs font-medium text-primaria hover:bg-primaria/15">
-              🔔 Ativar avisos neste aparelho: o navegador avisa quando um lembrete vencer, mesmo em outra aba.
-            </button>
+          {iphone ? (
+            <p className="mb-2 rounded-xl bg-primaria/10 px-3 py-2 text-xs text-primaria">
+              📱 No iPhone, para receber avisos com o CRM fechado: toque em <strong>Compartilhar</strong> › <strong>Adicionar à Tela de Início</strong>, abra o CRM pelo ícone e ative os avisos aqui.
+            </p>
           ) : permissao === "denied" ? (
-            <p className="mb-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">Os avisos do navegador estão bloqueados. Libere nas configurações do site (cadeado ao lado do endereço).</p>
+            <p className="mb-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">Os avisos estão bloqueados neste navegador. Libere nas configurações do site (cadeado ao lado do endereço).</p>
+          ) : pushAtivo && permissao === "granted" ? (
+            <p className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <span>✅ Avisos ligados neste aparelho, mesmo com o CRM fechado.</span>
+              <button type="button" onClick={desativar} className="shrink-0 underline">Desligar</button>
+            </p>
+          ) : permissao !== "indisponivel" ? (
+            <button type="button" disabled={ativando} onClick={ativar} className="mb-2 w-full rounded-xl bg-primaria/10 px-3 py-2 text-left text-xs font-medium text-primaria hover:bg-primaria/15 disabled:opacity-60">
+              {ativando ? "Ativando…" : "🔔 Ativar avisos neste aparelho: o celular/computador avisa quando um lembrete vencer, mesmo com o CRM fechado."}
+            </button>
           ) : null}
+          {erroPush ? <p className="mb-2 px-2 text-xs text-red-700">{erroPush}</p> : null}
 
           <div className="max-h-[60vh] overflow-y-auto">
             {vencidos ? (

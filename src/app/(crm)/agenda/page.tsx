@@ -9,6 +9,8 @@ import { Campo, FormAcao } from "@/components/form-acao";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
 import { createClient } from "@/lib/supabase/server";
+import { BuscaCliente } from "@/components/busca-cliente";
+import { opcoesDeClientes } from "@/lib/opcoes-cliente";
 import { diaSP, formatarDiaHora, hojeSP, listarAgenda, type ItemAgenda } from "@/lib/atendimentos";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { apagarItem, concluirItem, criarItem, reabrirItem } from "./actions";
@@ -66,7 +68,7 @@ export default async function AgendaPage() {
   const [abertos, feitos, clientes, equipe] = await Promise.all([
     listarAgenda({ abertos: true }),
     listarAgenda({ abertos: false, limite: 15 }),
-    supabase.from("clientes").select("id, nome").order("nome").limit(2000),
+    opcoesDeClientes(),
     perfil.papel === "vendedor" ? Promise.resolve({ data: [] as { user_id: string; nome: string }[] }) : supabase.from("crm_usuarios").select("user_id, nome").eq("ativo", true).order("nome"),
   ]);
   const lembretes = await carregarLembretes(perfil.userId);
@@ -103,10 +105,7 @@ export default async function AgendaPage() {
               <Campo rotulo="Hora"><input name="hora" type="time" defaultValue="09:00" className="campo" /></Campo>
             </div>
             <Campo rotulo="Cliente (opcional)">
-              <select name="cliente_id" className="campo" defaultValue="">
-                <option value="">—</option>
-                {(clientes.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-              </select>
+              <BuscaCliente opcoes={clientes} />
             </Campo>
             {equipe.data && equipe.data.length > 1 ? (
               <Campo rotulo="Para quem">
