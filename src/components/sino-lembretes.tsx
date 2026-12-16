@@ -165,7 +165,7 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
   const agora = new Date(resumo.geradoEm);
 
   return (
-    <div ref={caixa} className="fixed right-3 top-2.5 z-40 lg:left-[228px] lg:right-auto lg:top-5">
+    <div ref={caixa} className="fixed right-3 top-2.5 z-40 lg:z-[60] lg:left-[228px] lg:right-auto lg:top-5">
       <button
         type="button"
         onClick={() => setAberto((v) => !v)}
