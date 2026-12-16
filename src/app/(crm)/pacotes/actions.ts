@@ -16,7 +16,7 @@ async function exigirGestao() {
 
 function atualizar(id?: string) {
   revalidatePath("/pacotes");
-  if (id) revalidatePath(`/pacotes/${id}`);
+  if (id) revalidatePath(`/pacotes/${encodeURIComponent(id)}`);
   revalidatePath("/clientes/campanhas");
 }
 
@@ -61,7 +61,8 @@ export async function salvarViagem(_: EstadoAcao, dados: FormData): Promise<Esta
   const r = viagemSchema.safeParse(Object.fromEntries(dados));
   if (!r.success) return { ok: false, mensagem: r.error.issues[0]?.message ?? "Confira os dados." };
   const { id_original, criancas_faixas_texto, ...v } = r.data;
-  const id = slugTexto(v.id || idSugerido(v.destino, v.data_ida)).slice(0, 80);
+  // Viagem já existente mantém o código como está (pode ter vindo da planilha com maiúscula/acento).
+  const id = id_original ? id_original : slugTexto(v.id || idSugerido(v.destino, v.data_ida)).slice(0, 80);
   if (id.length < 2) return { ok: false, mensagem: "Código da viagem inválido." };
   const linha = { ...v, id, criancas_faixas: lerFaixas(criancas_faixas_texto ?? "", v.valor) };
 
@@ -79,7 +80,7 @@ export async function salvarViagem(_: EstadoAcao, dados: FormData): Promise<Esta
     return { ok: false, mensagem: `Não foi possível salvar: ${error.message}` };
   }
   atualizar(id);
-  redirect(`/pacotes/${id}?nova=1`);
+  redirect(`/pacotes/${encodeURIComponent(id)}?nova=1`);
 }
 
 /** Copia a viagem para outra data (mesmo preço, fotos, regras). */
@@ -111,7 +112,7 @@ export async function duplicarViagem(_: EstadoAcao, dados: FormData): Promise<Es
     return { ok: false, mensagem: `Não foi possível duplicar: ${error.message}` };
   }
   atualizar(id);
-  redirect(`/pacotes/${id}?nova=1`);
+  redirect(`/pacotes/${encodeURIComponent(id)}?nova=1`);
 }
 
 export async function alternarAtivo(dados: FormData): Promise<void> {

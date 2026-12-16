@@ -133,7 +133,7 @@ export default async function AgendaViagensPage({ searchParams }: PageProps<"/pa
                       <p className="text-xs text-slate-500">{s.dia}</p>
                     </div>
                     <div className="min-w-40 flex-1">
-                      <Link href={`/pacotes/${v.id}`} className="font-semibold text-slate-900 hover:text-primaria hover:underline">
+                      <Link href={`/pacotes/${encodeURIComponent(v.id)}`} className="font-semibold text-slate-900 hover:text-primaria hover:underline">
                         {v.destino}
                       </Link>
                       <p className="text-xs text-slate-500">
@@ -151,7 +151,7 @@ export default async function AgendaViagensPage({ searchParams }: PageProps<"/pa
                       </Link>
                       {gestao ? (
                         <>
-                          <Link href={`/pacotes/${v.id}`} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-primaria" aria-label={`Editar ${v.destino}`}>
+                          <Link href={`/pacotes/${encodeURIComponent(v.id)}`} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-primaria" aria-label={`Editar ${v.destino}`}>
                             <Pencil className="size-4" aria-hidden />
                           </Link>
                           <form action={alternarAtivo}>

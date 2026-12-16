@@ -199,8 +199,9 @@ export function datasDaPlanilha(texto: string, mesNome: string, hoje: string): {
 export function deViagemDaPlanilha(v: ViagemSite & { criancas?: { isentaAte: number | null; faixas: FaixaCrianca[]; aviso: string } }, hoje: string): Omit<ViagemAgenda, "ativo"> | null {
   const datas = datasDaPlanilha(v.data, v.mes, hoje);
   if (!datas || !v.id || !v.destino) return null;
-  const id = slugTexto(String(v.id)).slice(0, 80);
-  if (id.length < 2) return null;
+  // Mantém o código exatamente como na planilha: as reservas ligam pela mesma escrita.
+  const id = String(v.id).trim().slice(0, 80);
+  if (!id || id.includes("/")) return null;
   const textoAuto = dataTextoAuto(datas.ida, datas.volta);
   const diaAutomatico = diaAuto(datas.ida, datas.volta);
   const categoria = (CATEGORIAS as readonly string[]).includes(v.categoria) ? (v.categoria as Categoria) : "passeios";

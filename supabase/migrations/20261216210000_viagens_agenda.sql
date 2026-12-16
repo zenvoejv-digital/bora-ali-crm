@@ -2,7 +2,8 @@
 -- O site lê daqui (via /api/publico/agenda) e a planilha também (lerLinhasAgenda_ lê do Supabase).
 
 create table if not exists public.viagens (
-  id                   text primary key check (id ~ '^[a-z0-9][a-z0-9-]{1,79}$'),
+  -- código da viagem: novas no CRM saem como "ilhabela-jan-02"; as da planilha mantêm a escrita original
+  id                   text primary key check (length(btrim(id)) between 1 and 80 and position('/' in id) = 0),
   data_ida             date not null,
   data_volta           date check (data_volta is null or data_volta >= data_ida),
   data_texto           text,            -- como aparece no card (ex.: "30 e 31/01"); vazio = automático

@@ -53,7 +53,7 @@ describe("agenda de viagens", () => {
       fotos: [], descricao: "", criancas: { aviso: "", faixas: [{ de: 5, ate: 7, valor: 199.99 }], isentaAte: 4 },
     };
     const linha = deViagemDaPlanilha(daPlanilha, hoje)!;
-    expect(linha).toMatchObject({ data_ida: "2027-01-02", data_texto: null, dia: null, mes: null, criancas_isenta_ate: 4 });
+    expect(linha).toMatchObject({ id: "boraceia-bertioga-jan-02", data_ida: "2027-01-02", data_texto: null, dia: null, mes: null, criancas_isenta_ate: 4 });
     const site = paraSite({ ...linha, ativo: true } as ViagemAgenda);
     expect(site).toMatchObject({ id: daPlanilha.id, data: "02/01", dia: "Sábado", mes: "Janeiro", valor: 230, criancas: daPlanilha.criancas });
   });
