@@ -3,6 +3,8 @@ import Link from "next/link";
 import clsx from "clsx";
 import { Check, MessageCircle, RotateCcw, Trash2 } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
+import { AvisoLembretes } from "@/components/aviso-lembretes";
+import { carregarLembretes } from "@/lib/lembretes-servidor";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
@@ -67,6 +69,7 @@ export default async function AgendaPage() {
     supabase.from("clientes").select("id, nome").order("nome").limit(2000),
     perfil.papel === "vendedor" ? Promise.resolve({ data: [] as { user_id: string; nome: string }[] }) : supabase.from("crm_usuarios").select("user_id, nome").eq("ativo", true).order("nome"),
   ]);
+  const lembretes = await carregarLembretes(perfil.userId);
   const hoje = hojeSP();
   const atrasados = abertos.filter((i) => diaSP(i.quando) < hoje);
   const deHoje = abertos.filter((i) => diaSP(i.quando) === hoje);
@@ -78,6 +81,7 @@ export default async function AgendaPage() {
         titulo="Agenda"
         descricao={perfil.papel === "vendedor" ? "Seus retornos e lembretes. Os retornos marcados nos atendimentos aparecem aqui sozinhos." : "Retornos e lembretes da equipe. Os retornos marcados nos atendimentos aparecem aqui sozinhos."}
       />
+      <AvisoLembretes resumo={lembretes} />
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <Grupo titulo="Atrasados" itens={atrasados} cor="text-red-700" />

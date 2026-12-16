@@ -57,7 +57,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
         descricao="Todos os clientes da Bora Ali: quem reservou pelo site e os clientes antigos cadastrados aqui. Filtre por viagens feitas, aniversário e situação."
         acoes={
           <Link href="/clientes/novo" className="botao-primario">
-            <UserPlus className="size-4" aria-hidden /> Cadastrar cliente antigo
+            <UserPlus className="size-4" aria-hidden /> Cadastrar clientes
           </Link>
         }
       />

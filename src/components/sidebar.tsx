@@ -7,7 +7,9 @@ import { useState } from "react";
 import clsx from "clsx";
 import { LogOut, Menu, X } from "lucide-react";
 import { ICONES_MODULOS } from "@/components/icones-modulos";
-import { NOME_PAPEL, type Modulo, type Papel } from "@/lib/permissoes";
+import { NOME_PAPEL, type Modulo, type ModuloId, type Papel } from "@/lib/permissoes";
+import { useLembretes } from "@/components/lembretes-store";
+import type { ResumoLembretes } from "@/lib/lembretes";
 import type { Marca } from "@/lib/marca";
 import { sair } from "@/app/login/actions";
 
@@ -15,6 +17,7 @@ type Props = {
   modulos: Modulo[];
   marca: Marca;
   usuario: { nome: string; email: string; papel: Papel };
+  lembretes: ResumoLembretes;
 };
 
 export function itemAtivo(pathname: string, href: string): boolean {
@@ -31,8 +34,16 @@ function iniciais(nome: string) {
     .join("");
 }
 
-export function Sidebar({ modulos, marca, usuario }: Props) {
+/** Números vermelhos/azuis nas abas Agenda e Atendimentos. */
+function contagem(r: ResumoLembretes, id: ModuloId): { vencidos: number; hoje: number } | null {
+  if (id === "agenda") return { vencidos: r.vencidos.length, hoje: r.hoje.length };
+  if (id === "atendimentos") return { vencidos: r.vencidos.filter((l) => l.atendimentoId).length, hoje: r.hoje.filter((l) => l.atendimentoId).length };
+  return null;
+}
+
+export function Sidebar({ modulos, marca, usuario, lembretes }: Props) {
   const pathname = usePathname();
+  const resumo = useLembretes(lembretes) ?? lembretes;
   // O menu do celular fica aberto só na página em que foi aberto:
   // trocar de página fecha sozinho, sem efeito colateral.
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
@@ -43,7 +54,7 @@ export function Sidebar({ modulos, marca, usuario }: Props) {
 
   const conteudo = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 px-5 py-5">
+      <div className="flex items-center gap-3 px-5 py-5 lg:pr-16">
         {marca.logoUrl ? (
           <Image src={marca.logoUrl} alt="" width={40} height={40} className="rounded-full ring-1 ring-slate-200" />
         ) : (
@@ -84,7 +95,22 @@ export function Sidebar({ modulos, marca, usuario }: Props) {
                           className={clsx("size-[18px] shrink-0", ativo ? "text-white" : "text-slate-400 group-hover:text-primaria")}
                           aria-hidden
                         />
-                        {m.titulo}
+                        <span className="flex-1">{m.titulo}</span>
+                        {(() => {
+                          const c = contagem(resumo, m.id);
+                          if (!c || !(c.vencidos + c.hoje)) return null;
+                          return (
+                            <span
+                              title={`${c.vencidos} vencido(s), ${c.hoje} para hoje`}
+                              className={clsx(
+                                "min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5",
+                                c.vencidos ? "bg-red-600 text-white" : ativo ? "bg-white/25 text-white" : "bg-primaria/10 text-primaria",
+                              )}
+                            >
+                              {c.vencidos || c.hoje}
+                            </span>
+                          );
+                        })()}
                       </Link>
                     </li>
                   );

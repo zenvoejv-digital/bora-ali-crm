@@ -6,20 +6,11 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { exigirModulo, exigirPerfil } from "@/lib/sessao";
 import type { EstadoAcao } from "@/components/form-acao";
+import { cpfValido, diagnosticoCpf } from "@/lib/cpf";
+import { possiveisDuplicados, type ClienteParaComparar } from "@/lib/duplicados";
 
 const texto = (max: number) =>
   z.preprocess((v) => (typeof v === "string" ? v.trim() : v), z.string().max(max)).transform((v) => (v ? v : null));
-
-function cpfValido(cpf: string): boolean {
-  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
-  const dv = (n: number) => {
-    let s = 0;
-    for (let i = 0; i < n; i++) s += Number(cpf[i]) * (n + 1 - i);
-    const r = (s * 10) % 11;
-    return r === 10 ? 0 : r;
-  };
-  return dv(9) === Number(cpf[9]) && dv(10) === Number(cpf[10]);
-}
 
 const dataISO = z
   .string()
@@ -49,11 +40,68 @@ const clienteSchema = z.object({
 });
 
 /** Novo cliente (ex.: cliente antigo da Bora Ali), com as viagens que já fez. */
-export async function criarCliente(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
+export type ClienteSalvo = {
+  id: number;
+  nome: string;
+  cpf: string | null;
+  nascimento: string | null;
+  telefone: string | null;
+  viagens: number;
+  salvoEm: string;
+};
+
+export type DuplicadoEncontrado = { id: number; nome: string; motivo: string; cpfFinal: string | null; nascimento: string | null };
+
+export type EstadoCadastro = {
+  ok: boolean;
+  mensagem?: string;
+  campo?: "cpf" | "nome";
+  cliente?: ClienteSalvo;
+  duplicados?: DuplicadoEncontrado[];
+  /** Muda a cada resposta, para o formulário saber que é uma resposta nova. */
+  n?: number;
+} | null;
+
+/** Procura clientes que parecem ser a mesma pessoa (mesmo CPF, ou mesmo nome com nascimento/telefone). */
+async function buscarParecidos(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  novo: Omit<ClienteParaComparar, "id">,
+): Promise<DuplicadoEncontrado[]> {
+  const primeiro = novo.nome.trim().split(/\s+/)[0]?.replace(/[%,()*]/g, "") ?? "";
+  const filtros = [primeiro.length >= 2 ? `nome.ilike.${primeiro}%` : null, novo.cpf ? `cpf.eq.${novo.cpf}` : null, novo.nascimento ? `nascimento.eq.${novo.nascimento}` : null].filter(Boolean);
+  if (!filtros.length) return [];
+  const { data } = await supabase.from("clientes").select("id, nome, cpf, nascimento, telefone").or(filtros.join(",")).limit(200);
+  return possiveisDuplicados(novo, (data ?? []) as ClienteParaComparar[]).slice(0, 5).map(({ cliente, motivo }) => ({
+    id: cliente.id,
+    nome: cliente.nome,
+    motivo,
+    cpfFinal: cliente.cpf ? cliente.cpf.slice(-2) : null,
+    nascimento: cliente.nascimento,
+  }));
+}
+
+/** Conferência enquanto digita (ao sair do campo): já existe alguém assim? */
+export async function verificarCliente(dados: { nome: string; cpf: string; nascimento: string; telefone: string }): Promise<DuplicadoEncontrado[]> {
+  await exigirModulo("clientes");
+  const cpf = dados.cpf.replace(/\D/g, "");
+  if (dados.nome.trim().length < 3 && cpf.length !== 11) return [];
+  const supabase = await createClient();
+  return buscarParecidos(supabase, {
+    nome: dados.nome.slice(0, 150),
+    cpf: cpf.length === 11 ? cpf : null,
+    nascimento: /^\d{4}-\d{2}-\d{2}$/.test(dados.nascimento) ? dados.nascimento : null,
+    telefone: dados.telefone.slice(0, 30) || null,
+  });
+}
+
+export async function criarCliente(_: EstadoCadastro, dados: FormData): Promise<EstadoCadastro> {
+  const n = Date.now();
   const perfil = await exigirModulo("clientes");
   const r = clienteSchema.safeParse(Object.fromEntries(dados));
-  if (!r.success) return { ok: false, mensagem: r.error.issues[0]?.message ?? "Confira os dados." };
-  if (r.data.cpf && !cpfValido(r.data.cpf)) return { ok: false, mensagem: "CPF inválido. Confira ou deixe em branco." };
+  if (!r.success) return { ok: false, n, mensagem: r.error.issues[0]?.message ?? "Confira os dados.", campo: "nome" };
+  if (r.data.cpf && !cpfValido(r.data.cpf)) {
+    return { ok: false, n, campo: "cpf", mensagem: `${diagnosticoCpf(r.data.cpf).mensagem} Corrija o CPF ou apague o campo para salvar sem ele.` };
+  }
 
   const viagens: { destino: string; data_viagem: string | null; valor: number | null }[] = [];
   for (let i = 0; i < 8; i++) {
@@ -64,22 +112,49 @@ export async function criarCliente(_: EstadoAcao, dados: FormData): Promise<Esta
   }
 
   const supabase = await createClient();
+  if (dados.get("confirmar_duplicado") !== "1") {
+    const parecidos = await buscarParecidos(supabase, r.data);
+    if (parecidos.length) {
+      return {
+        ok: false,
+        n,
+        duplicados: parecidos,
+        mensagem: "Parece que esta pessoa já está cadastrada. Confira antes de salvar de novo.",
+      };
+    }
+  }
+
   const { data, error } = await supabase
     .from("clientes")
     .insert({ ...r.data, origem: "cadastro", criado_por: perfil.userId })
     .select("id")
     .single();
   if (error) {
-    if (error.code === "23505") return { ok: false, mensagem: "Já existe um cliente com esse CPF. Procure pelo nome ou CPF na lista." };
-    return { ok: false, mensagem: "Não foi possível salvar. Tente de novo." };
+    if (error.code === "23505") return { ok: false, n, campo: "cpf", mensagem: "Já existe um cliente com esse CPF. Procure pelo nome ou CPF na lista." };
+    return { ok: false, n, mensagem: "Não foi possível salvar. Tente de novo." };
   }
+  let mensagem = "Cliente salvo.";
   if (viagens.length) {
     const { error: ev } = await supabase.from("viagens_anteriores").insert(viagens.map((v) => ({ ...v, cliente_id: data.id })));
-    if (ev) return { ok: false, mensagem: "Cliente salvo, mas as viagens não. Adicione na ficha do cliente." };
+    if (ev) mensagem = "Cliente salvo, mas as viagens não. Adicione na ficha do cliente.";
   }
   revalidatePath("/clientes");
   revalidatePath("/leads");
-  redirect(`/clientes/${data.id}?novo=1`);
+  if (dados.get("depois") === "ficha") redirect(`/clientes/${data.id}?novo=1`);
+  return {
+    ok: true,
+    n,
+    mensagem,
+    cliente: {
+      id: data.id,
+      nome: r.data.nome,
+      cpf: r.data.cpf,
+      nascimento: r.data.nascimento,
+      telefone: r.data.telefone,
+      viagens: viagens.length,
+      salvoEm: new Date(n).toISOString(),
+    },
+  };
 }
 
 const viagemSchema = z.object({
@@ -119,7 +194,7 @@ export async function editarCliente(_: EstadoAcao, dados: FormData): Promise<Est
   await exigirModulo("clientes");
   const r = edicaoSchema.safeParse(Object.fromEntries(dados));
   if (!r.success) return { ok: false, mensagem: r.error.issues[0]?.message ?? "Confira os dados." };
-  if (r.data.cpf && !cpfValido(r.data.cpf)) return { ok: false, mensagem: "CPF inválido. Confira ou deixe em branco." };
+  if (r.data.cpf && !cpfValido(r.data.cpf)) return { ok: false, mensagem: `${diagnosticoCpf(r.data.cpf).mensagem} Corrija o CPF ou apague o campo.` };
   const { id, ...campos } = r.data;
   const supabase = await createClient();
   const { data, error } = await supabase.from("clientes").update(campos).eq("id", id).select("id");
@@ -193,4 +268,23 @@ export async function registrarEnvioWhatsApp(entrada: { clienteId: number; tipo:
   revalidatePath(`/clientes/${r.data.clienteId}`);
   revalidatePath("/atendimentos");
   return { ok: true };
+}
+
+/** Junta grupos de clientes repetidos: fica o cadastro mais antigo, os outros são apagados (dados passam para o mantido). */
+export async function juntarRepetidos(grupos: number[][]): Promise<{ ok: boolean; mensagem: string }> {
+  const perfil = await exigirModulo("clientes");
+  if (!["admin", "gestor"].includes(perfil.papel)) return { ok: false, mensagem: "Só admin ou gestor pode juntar cadastros." };
+  const validos = grupos.filter((g) => Array.isArray(g) && g.length >= 2 && g.every((id) => Number.isInteger(id) && id > 0)).slice(0, 200);
+  if (!validos.length) return { ok: false, mensagem: "Nenhum grupo para juntar." };
+  const supabase = await createClient();
+  let apagados = 0;
+  for (const g of validos) {
+    const { error } = await supabase.rpc("juntar_clientes_repetidos", { p_ids: g });
+    if (error) return { ok: false, mensagem: `Parei no meio: ${apagados} repetido(s) apagado(s). Erro: ${error.message}` };
+    apagados += g.length - 1;
+  }
+  revalidatePath("/clientes");
+  revalidatePath("/clientes/novo");
+  revalidatePath("/leads");
+  return { ok: true, mensagem: `${apagados} cadastro(s) repetido(s) apagado(s). Ficou o mais antigo de cada pessoa.` };
 }

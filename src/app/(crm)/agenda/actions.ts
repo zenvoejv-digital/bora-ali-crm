@@ -7,9 +7,8 @@ import { exigirModulo } from "@/lib/sessao";
 import type { EstadoAcao } from "@/components/form-acao";
 
 function atualizar() {
-  revalidatePath("/agenda");
-  revalidatePath("/clientes/[id]", "page");
-  revalidatePath("/");
+  // "layout" também atualiza o sino e os números do menu em todas as páginas.
+  revalidatePath("/", "layout");
 }
 
 const itemSchema = z.object({

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import clsx from "clsx";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
+import { AvisoLembretes } from "@/components/aviso-lembretes";
+import { carregarLembretes } from "@/lib/lembretes-servidor";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
@@ -13,13 +15,14 @@ import { registrarAtendimento } from "../clientes/actions";
 export const metadata: Metadata = { title: getModulo("atendimentos").titulo };
 
 export default async function AtendimentosPage({ searchParams }: PageProps<"/atendimentos">) {
-  await exigirModulo("atendimentos");
+  const perfil = await exigirModulo("atendimentos");
   const params = await searchParams;
   const canal = typeof params.canal === "string" && (CANAIS as readonly string[]).includes(params.canal) ? (params.canal as Canal) : undefined;
   const supabase = await createClient();
-  const [lista, clientes] = await Promise.all([
+  const [lista, clientes, lembretes] = await Promise.all([
     listarAtendimentos({ canal, limite: 200 }),
     supabase.from("clientes").select("id, nome").order("nome").limit(2000),
+    carregarLembretes(perfil.userId),
   ]);
 
   return (
@@ -28,6 +31,7 @@ export default async function AtendimentosPage({ searchParams }: PageProps<"/ate
         titulo="Atendimentos"
         descricao="Registro de cada conversa com cliente (WhatsApp, ligação, loja). Assim qualquer pessoa da equipe sabe o que já foi falado antes de responder."
       />
+      <AvisoLembretes resumo={lembretes} so="retornos" />
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div>
           <nav aria-label="Filtrar por canal" className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
