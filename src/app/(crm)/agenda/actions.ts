@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { exigirModulo } from "@/lib/sessao";
 import type { EstadoAcao } from "@/components/form-acao";
+import { normalizarNome } from "@/lib/duplicados";
 
 function atualizar() {
   // "layout" também atualiza o sino e os números do menu em todas as páginas.
@@ -28,6 +29,15 @@ export async function criarItem(_: EstadoAcao, dados: FormData): Promise<EstadoA
   // Vendedor só cria lembrete para si; gestor/admin pode escolher a pessoa (o banco confere).
   const responsavel = perfil.papel === "vendedor" || !responsavel_id ? perfil.userId : responsavel_id;
   const supabase = await createClient();
+  const { data: doDia } = await supabase
+    .from("agenda_itens")
+    .select("titulo, cliente_id")
+    .eq("responsavel_id", responsavel)
+    .is("concluido_em", null)
+    .gte("quando", `${dia}T00:00:00-03:00`)
+    .lte("quando", `${dia}T23:59:59-03:00`);
+  const repetido = (doDia ?? []).some((i) => normalizarNome(i.titulo) === normalizarNome(resto.titulo) && (i.cliente_id ?? null) === resto.cliente_id);
+  if (repetido) return { ok: false, mensagem: "Esse lembrete já está na agenda desse dia (ainda aberto)." };
   const { error } = await supabase.from("agenda_itens").insert({
     ...resto,
     quando: `${dia}T${hora || "09:00"}:00-03:00`,

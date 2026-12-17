@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { exigirModulo, exigirPerfil } from "@/lib/sessao";
 import type { EstadoAcao } from "@/components/form-acao";
 import { cpfValido, diagnosticoCpf } from "@/lib/cpf";
-import { possiveisDuplicados, type ClienteParaComparar } from "@/lib/duplicados";
+import { destinoComparavel, possiveisDuplicados, viagensRepetidasNaLista, type ClienteParaComparar } from "@/lib/duplicados";
 
 const texto = (max: number) =>
   z.preprocess((v) => (typeof v === "string" ? v.trim() : v), z.string().max(max)).transform((v) => (v ? v : null));
@@ -134,6 +134,12 @@ export async function criarCliente(_: EstadoCadastro, dados: FormData): Promise<
     viagens.push({ destino: destino.slice(0, 150), data_viagem: data.success ? data.data : null, valor: valor.parse(String(dados.get(`v_valor_${i}`) ?? "")) });
   }
 
+  const repetidasNaLista = viagensRepetidasNaLista(viagens.map((v) => ({ destino: v.destino, data: v.data_viagem })));
+  if (repetidasNaLista.length) {
+    const v = viagens[repetidasNaLista[0]];
+    return { ok: false, n, mensagem: `A viagem "${v.destino}"${v.data_viagem ? ` de ${v.data_viagem.split("-").reverse().join("/")}` : ""} foi colocada duas vezes. Apague a repetida.` };
+  }
+
   const supabase = await createClient();
   if (dados.get("confirmar_duplicado") !== "1") {
     const parecidos = await buscarParecidos(supabase, r.data);
@@ -193,6 +199,9 @@ export async function adicionarViagemAntiga(_: EstadoAcao, dados: FormData): Pro
   const r = viagemSchema.safeParse(Object.fromEntries(dados));
   if (!r.success) return { ok: false, mensagem: r.error.issues[0]?.message ?? "Confira os dados." };
   const supabase = await createClient();
+  const { data: ja } = await supabase.from("viagens_anteriores").select("destino, data_viagem").eq("cliente_id", r.data.cliente_id);
+  const repetida = (ja ?? []).find((v) => destinoComparavel(v.destino) === destinoComparavel(r.data.destino) && (v.data_viagem ?? null) === (r.data.data_viagem ?? null));
+  if (repetida) return { ok: false, mensagem: `Essa viagem já está na ficha (${repetida.destino}${repetida.data_viagem ? `, ${repetida.data_viagem.split("-").reverse().join("/")}` : ""}).` };
   const { error } = await supabase.from("viagens_anteriores").insert(r.data);
   if (error) return { ok: false, mensagem: "Não foi possível salvar a viagem." };
   revalidatePath(`/clientes/${r.data.cliente_id}`);

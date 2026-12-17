@@ -65,3 +65,20 @@ describe("autorização de menor", () => {
     expect(outra[0].pendente).toContain("nome do responsável");
   });
 });
+
+import { passageirosRepetidos, viagensRepetidasNaLista } from "@/lib/duplicados";
+describe("repetidos", () => {
+  it("acha viagem repetida na lista", () => {
+    expect(viagensRepetidasNaLista([{ destino: "Ilhabela", data: "2026-01-10" }, { destino: "ilha bela!", data: "2026-01-10" }, { destino: "Ilhabela", data: "2026-02-10" }])).toEqual([1]);
+  });
+  it("acha passageiro repetido por CPF ou nome+nascimento", () => {
+    const g = passageirosRepetidos([
+      { codigo: "A", nome: "Ana", cpf: "529.982.247-25", nascimento: "" },
+      { codigo: "B", nome: "Ana Paula", cpf: "52998224725", nascimento: "" },
+      { codigo: "C", nome: "José", cpf: "", nascimento: "01/01/1990" },
+      { codigo: "D", nome: "jose", cpf: "", nascimento: "01/01/1990" },
+      { codigo: "E", nome: "Maria", cpf: "", nascimento: "" },
+    ]);
+    expect(g.map((x) => x.map((p) => p.codigo))).toEqual([["A", "B"], ["C", "D"]]);
+  });
+});

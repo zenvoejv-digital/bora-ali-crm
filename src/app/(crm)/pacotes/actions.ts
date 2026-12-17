@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { exigirModulo } from "@/lib/sessao";
 import type { EstadoAcao } from "@/components/form-acao";
+import { destinoComparavel } from "@/lib/duplicados";
 import { CATEGORIAS, deViagemDaPlanilha, idSugerido, lerFaixas, slugTexto, type ViagemSite } from "@/lib/viagens";
 
 async function exigirGestao() {
@@ -56,6 +57,22 @@ const viagemSchema = z
   })
   .refine((v) => !v.data_volta || v.data_volta >= v.data_ida, { message: "A volta não pode ser antes da ida.", path: ["data_volta"] });
 
+export type ViagemParecida = { id: string; destino: string; data_ida: string; ativo: boolean };
+
+async function buscarParecidas(supabase: Awaited<ReturnType<typeof createClient>>, destino: string, ida: string, exceto?: string): Promise<ViagemParecida[]> {
+  const d = destinoComparavel(destino);
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(ida)) return [];
+  const { data } = await supabase.from("viagens").select("id, destino, data_ida, ativo").eq("data_ida", ida).limit(50);
+  return ((data ?? []) as ViagemParecida[]).filter((v) => v.id !== exceto && destinoComparavel(v.destino) === d);
+}
+
+/** Viagem já cadastrada com o mesmo destino e a mesma data de ida (para avisar antes de repetir). */
+export async function viagensParecidas(destino: string, ida: string, exceto?: string): Promise<ViagemParecida[]> {
+  await exigirModulo("pacotes");
+  const supabase = await createClient();
+  return buscarParecidas(supabase, String(destino).slice(0, 120), String(ida), exceto ? String(exceto) : undefined);
+}
+
 export async function salvarViagem(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
   const perfil = await exigirGestao();
   const r = viagemSchema.safeParse(Object.fromEntries(dados));
@@ -67,6 +84,12 @@ export async function salvarViagem(_: EstadoAcao, dados: FormData): Promise<Esta
   const linha = { ...v, id, criancas_faixas: lerFaixas(criancas_faixas_texto ?? "", v.valor) };
 
   const supabase = await createClient();
+  if (dados.get("confirmar_repetida") !== "1") {
+    const repetidas = await buscarParecidas(supabase, v.destino, v.data_ida, id_original || undefined);
+    if (repetidas.length) {
+      return { ok: false, mensagem: `Já existe ${v.destino} nessa data (código ${repetidas.map((x) => x.id).join(", ")}). Se for mesmo outra viagem, marque "É outra viagem" e salve de novo.` };
+    }
+  }
   if (id_original) {
     if (id_original !== id) return { ok: false, mensagem: "O código de uma viagem já cadastrada não muda (ele liga as reservas)." };
     const { error } = await supabase.from("viagens").update(linha).eq("id", id_original);
@@ -100,6 +123,8 @@ export async function duplicarViagem(_: EstadoAcao, dados: FormData): Promise<Es
     d.setUTCDate(d.getUTCDate() + duracao);
     novaVolta = d.toISOString().slice(0, 10);
   }
+  const repetidas = await buscarParecidas(supabase, v.destino, ida);
+  if (repetidas.length) return { ok: false, mensagem: `Já existe ${v.destino} nessa data (código ${repetidas.map((x) => x.id).join(", ")}).` };
   const id = idSugerido(v.destino, ida);
   const { criado_em: _c, atualizado_em: _a, ...resto } = v;
   void _c;

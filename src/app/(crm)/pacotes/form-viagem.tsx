@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Loader2, Trash2, TriangleAlert } from "lucide-react";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIAS, NOME_CATEGORIA_VIAGEM, dataTextoAuto, diaAuto, escreverFaixas, idSugerido, mesAuto, type ViagemAgenda } from "@/lib/viagens";
-import { salvarViagem } from "./actions";
+import { salvarViagem, viagensParecidas, type ViagemParecida } from "./actions";
 
 const CENAS = ["", "copacabana", "ipanema", "rio", "boraceia", "ilhabela", "prumirim", "guaruja", "maresias", "olimpia", "thermasmata", "thermassp", "castelo", "hopihari", "wetnwild", "maeda", "criancas", "greencamp", "holambra", "extrema", "picolopo", "campos", "zoo", "aparecida", "serranegra", "rincao", "ctn", "saothome"];
 
@@ -33,6 +34,24 @@ export function FormViagem({ viagem }: { viagem?: ViagemAgenda }) {
   const [fotos, setFotos] = useState<string[]>(viagem?.fotos ?? []);
   const [enviando, setEnviando] = useState(false);
   const [erroFoto, setErroFoto] = useState("");
+  const [repetidas, setRepetidas] = useState<ViagemParecida[]>([]);
+  const [outraViagem, setOutraViagem] = useState(false);
+
+  // avisa na hora se já existe viagem com o mesmo destino e a mesma data
+  useEffect(() => {
+    if (destino.trim().length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(ida)) return;
+    let vivo = true;
+    const t = setTimeout(() => {
+      viagensParecidas(destino, ida, viagem?.id)
+        .then((r) => vivo && setRepetidas(r))
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+  }, [destino, ida, viagem?.id]);
+  const repetidasAgora = destino.trim().length >= 2 && ida ? repetidas : [];
   const arquivoRef = useRef<HTMLInputElement>(null);
 
   const codigoAuto = destino && ida ? idSugerido(destino, ida) : "";
@@ -101,6 +120,26 @@ export function FormViagem({ viagem }: { viagem?: ViagemAgenda }) {
           <p className="text-xs text-slate-500 sm:col-span-2">
             No site: <strong className="text-slate-700">{auto.data}</strong> · {auto.dia} · grupo de <strong className="text-slate-700">{auto.mes}</strong>
           </p>
+        ) : null}
+        {repetidasAgora.length ? (
+          <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">
+            <p className="flex items-center gap-1.5 font-semibold">
+              <TriangleAlert className="size-4" aria-hidden /> Já existe {repetidasAgora.length === 1 ? "uma viagem" : `${repetidasAgora.length} viagens`} para esse destino nessa data
+            </p>
+            <ul className="mt-1.5 space-y-1">
+              {repetidasAgora.map((r) => (
+                <li key={r.id}>
+                  <Link href={`/pacotes/${encodeURIComponent(r.id)}`} target="_blank" className="inline-flex items-center gap-1 font-medium underline">
+                    {r.destino} · {r.id} <ExternalLink className="size-3" aria-hidden />
+                  </Link>
+                  {r.ativo ? null : <span className="ml-1 text-amber-700">(fora do site)</span>}
+                </li>
+              ))}
+            </ul>
+            <label className="mt-2 flex items-center gap-2 font-medium">
+              <input type="checkbox" name="confirmar_repetida" value="1" checked={outraViagem} onChange={(e) => setOutraViagem(e.target.checked)} className="size-4" /> É outra viagem, pode salvar
+            </label>
+          </div>
         ) : null}
         <Campo rotulo="Categoria">
           <select name="categoria" className="campo" defaultValue={viagem?.categoria ?? "passeios"}>

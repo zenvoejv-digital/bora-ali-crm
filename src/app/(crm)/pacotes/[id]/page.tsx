@@ -9,6 +9,11 @@ import { formatarMoeda } from "@/lib/formato";
 import { buscarViagemAgenda, ocupadasPorViagem } from "@/lib/viagens-servidor";
 import { NOME_CATEGORIA_VIAGEM, paraSite } from "@/lib/viagens";
 import { FormViagem } from "../form-viagem";
+import { createClient } from "@/lib/supabase/server";
+import { listaDeEmbarque } from "@/lib/embarque";
+import type { LinhaReserva } from "@/lib/contrato";
+import { passageirosRepetidos } from "@/lib/duplicados";
+import { AvisoPassageirosRepetidos } from "@/components/aviso-passageiros-repetidos";
 import { apagarViagem, duplicarViagem } from "../actions";
 
 export const metadata: Metadata = { title: "Viagem" };
@@ -22,6 +27,9 @@ export default async function ViagemPage({ params, searchParams }: PageProps<"/p
   if (!v) notFound();
   const s = paraSite(v);
   const ocup = ocupadas[v.id] ?? 0;
+  const supabase = await createClient();
+  const { data: linhas } = await supabase.from("reservas").select("codigo, ordem, status, tipo, nome, viagem_id, total_reserva, dados").eq("viagem_id", v.id);
+  const repetidos = passageirosRepetidos(listaDeEmbarque((linhas ?? []) as LinhaReserva[]));
 
   return (
     <>
@@ -44,6 +52,7 @@ export default async function ViagemPage({ params, searchParams }: PageProps<"/p
           </div>
         }
       />
+      <AvisoPassageirosRepetidos grupos={repetidos} />
       {gestao ? (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
           <FormViagem viagem={v} />

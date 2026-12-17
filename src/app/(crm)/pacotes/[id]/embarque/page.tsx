@@ -9,6 +9,8 @@ import { paraSite } from "@/lib/viagens";
 import { listaDeEmbarque } from "@/lib/embarque";
 import type { LinhaReserva } from "@/lib/contrato";
 import { BotaoImprimir } from "./imprimir";
+import { passageirosRepetidos } from "@/lib/duplicados";
+import { AvisoPassageirosRepetidos } from "@/components/aviso-passageiros-repetidos";
 
 export const metadata: Metadata = { title: "Lista de embarque" };
 
@@ -23,6 +25,7 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
   const { data } = await supabase.from("reservas").select("codigo, ordem, status, tipo, nome, viagem_id, total_reserva, dados").eq("viagem_id", id).order("codigo").order("ordem");
   const pax = listaDeEmbarque((data ?? []) as LinhaReserva[]);
   const s = paraSite(v);
+  const repetidos = passageirosRepetidos(pax);
   const porPonto = Object.entries(pax.reduce<Record<string, number>>((acc, p) => ((acc[p.embarque || "—"] = (acc[p.embarque || "—"] ?? 0) + 1), acc), {}));
   const menores = pax.filter((p) => p.menor);
   const aConferir = menores.filter((p) => p.autorizacao === "a_entregar" || p.autorizacao === "pendente").length;
@@ -35,6 +38,7 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
         </Link>
         <BotaoImprimir />
       </div>
+      <AvisoPassageirosRepetidos grupos={repetidos} />
       <h1 className="text-xl font-bold text-slate-900">Bora Ali Excursões — Lista de passageiros</h1>
       <p className="mt-1 text-sm text-slate-700">
         Destino: <b>{v.destino}</b> · Data: <b>{s.data}</b> ({s.dia}) · Total: <b>{pax.length} passageiros</b>

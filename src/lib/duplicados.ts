@@ -59,3 +59,35 @@ export function gruposDuplicados(clientes: ClienteParaComparar[]): ClienteParaCo
   }
   return grupos;
 }
+
+/** Mesmo destino, ignorando acento, maiúscula e pontuação ("Ilhabela" = "ilhabela!"). */
+export const destinoComparavel = (d: string | null | undefined) => normalizarNome(d).replace(/\s+/g, "");
+
+/** Viagens repetidas numa lista (mesmo destino e mesma data). Devolve as posições das repetições. */
+export function viagensRepetidasNaLista(viagens: { destino: string; data: string | null }[]): number[] {
+  const vistas = new Set<string>();
+  const repetidas: number[] = [];
+  viagens.forEach((v, i) => {
+    const d = destinoComparavel(v.destino);
+    if (!d) return;
+    const chave = `${d}|${v.data ?? ""}`;
+    if (vistas.has(chave)) repetidas.push(i);
+    else vistas.add(chave);
+  });
+  return repetidas;
+}
+
+export type PassageiroParaComparar = { codigo: string; nome: string; cpf: string; nascimento: string };
+
+/** Passageiro que aparece mais de uma vez na mesma viagem (mesmo CPF, ou mesmo nome e nascimento). */
+export function passageirosRepetidos<T extends PassageiroParaComparar>(lista: T[]): T[][] {
+  const grupos = new Map<string, T[]>();
+  for (const p of lista) {
+    const cpf = soDigitos(p.cpf);
+    const nome = normalizarNome(p.nome);
+    const chave = cpf.length === 11 ? `cpf:${cpf}` : nome && p.nascimento ? `nome:${nome}|${p.nascimento}` : "";
+    if (!chave) continue;
+    grupos.set(chave, [...(grupos.get(chave) ?? []), p]);
+  }
+  return [...grupos.values()].filter((g) => g.length > 1);
+}
