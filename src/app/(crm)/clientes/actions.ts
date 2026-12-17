@@ -211,6 +211,32 @@ export async function apagarViagemAntiga(dados: FormData): Promise<void> {
   revalidatePath("/clientes");
 }
 
+export type FichaParaEditar = {
+  id: number;
+  nome: string;
+  cpf: string | null;
+  nascimento: string | null;
+  telefone: string | null;
+  email: string | null;
+  cidade: string | null;
+  observacoes: string | null;
+  aceita_novidades: boolean;
+  origem: string | null;
+};
+
+/** Dados da ficha para editar direto na tela de cadastro. */
+export async function fichaParaEditar(id: number): Promise<FichaParaEditar | null> {
+  await exigirModulo("clientes");
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("clientes")
+    .select("id, nome, cpf, nascimento, telefone, email, cidade, observacoes, aceita_novidades, origem")
+    .eq("id", id)
+    .maybeSingle();
+  return (data as FichaParaEditar | null) ?? null;
+}
+
 const edicaoSchema = clienteSchema.extend({ id: z.coerce.number().int().positive() });
 
 export async function editarCliente(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {

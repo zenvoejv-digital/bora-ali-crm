@@ -3,12 +3,13 @@
 import { enterProximoCampo } from "@/lib/enter-proximo-campo";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { CircleAlert, CircleCheck, ExternalLink, Pencil, Plus, TriangleAlert, Trash2, UserCheck } from "lucide-react";
 import { Campo } from "@/components/form-acao";
 import { cpfMascarado, diagnosticoCpf, formatarCpf } from "@/lib/cpf";
 import { clientesPorNascimento, criarCliente, verificarCliente, type ClienteMesmaData, type ClienteSalvo, type DuplicadoEncontrado, type EstadoCadastro } from "../actions";
 import { normalizarNome } from "@/lib/duplicados";
+import { EditarRapido } from "./editar-rapido";
 
 const CHAVE = "bora-ali:cadastrados-agora";
 
@@ -98,6 +99,8 @@ export function FormNovoCliente() {
   const salvos = parse(useSyncExternalStore(assinar, lerBruto, () => "[]"));
   const [ultimaResposta, setUltimaResposta] = useState<number | undefined>(undefined);
   const [, verificar] = useTransition();
+
+  const [editando, setEditando] = useState<number | null>(null);
 
   const diag = diagnosticoCpf(cpf);
   const cpfComErro = diag.estado === "invalido" || (cpfTocado && diag.estado === "incompleto");
@@ -194,6 +197,14 @@ export function FormNovoCliente() {
 
   const bloqueado = enviando || diag.estado === "invalido" || diag.estado === "incompleto";
 
+  const fecharEdicao = useCallback(() => setEditando(null), []);
+  // depois de salvar a ficha, atualiza as listas de quem já está cadastrado
+  const fichaSalva = useCallback(() => {
+    if (nascimento) mudarNascimento(nascimento);
+    if (parecidos.length) conferirParecidos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nascimento, parecidos.length, cpf, telefone]);
+
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <form ref={formRef} action={enviar} onKeyDown={enterProximoCampo} className="cartao space-y-5 p-6">
@@ -257,16 +268,16 @@ export function FormNovoCliente() {
               <p className="mb-2 font-semibold text-sky-900">Esse CPF já está cadastrado:</p>
               <ul className="space-y-2">
                 {mesmoCpf.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-sky-100">
+                  <li key={p.id} onClick={() => setEditando(p.id)} title="Clique para editar a ficha" className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-sky-100 hover:ring-sky-300">
                     <div className="min-w-0">
                       <p className="truncate font-medium text-slate-900">{p.nome}</p>
                       <p className="text-xs text-slate-500">{p.nascimento ? `nasc. ${dataBR(p.nascimento)}` : "sem data de nascimento"}</p>
                     </div>
                     <div className="flex shrink-0 gap-2">
-                      <Link href={`/clientes/${p.id}?editar=1#editar`} className="inline-flex items-center gap-1 rounded-lg bg-primaria px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90">
+                      <button type="button" onClick={(e) => { e.stopPropagation(); setEditando(p.id); }} className="inline-flex items-center gap-1 rounded-lg bg-primaria px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90">
                         <Pencil className="size-3.5" aria-hidden /> Editar ficha
-                      </Link>
-                      <Link href={`/clientes/${p.id}`} target="_blank" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
+                      </button>
+                      <Link href={`/clientes/${p.id}`} target="_blank" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
                         Ver <ExternalLink className="size-3" aria-hidden />
                       </Link>
                     </div>
@@ -288,7 +299,7 @@ export function FormNovoCliente() {
                   </p>
                   <ul className="space-y-2">
                     {mesmaDataFiltrada.map((c) => (
-                      <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-sky-100">
+                      <li key={c.id} onClick={() => setEditando(c.id)} title="Clique para editar a ficha" className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-sky-100 hover:ring-sky-300">
                         <div className="min-w-0">
                           <p className="truncate font-medium text-slate-900">{c.nome}</p>
                           <p className="text-xs text-slate-500">
@@ -296,17 +307,17 @@ export function FormNovoCliente() {
                           </p>
                         </div>
                         <div className="flex shrink-0 gap-2">
-                          <Link href={`/clientes/${c.id}?editar=1#editar`} className="inline-flex items-center gap-1 rounded-lg bg-primaria px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90">
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setEditando(c.id); }} className="inline-flex items-center gap-1 rounded-lg bg-primaria px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90">
                             <Pencil className="size-3.5" aria-hidden /> Editar ficha
-                          </Link>
-                          <Link href={`/clientes/${c.id}`} target="_blank" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
+                          </button>
+                          <Link href={`/clientes/${c.id}`} target="_blank" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
                             Ver <ExternalLink className="size-3" aria-hidden />
                           </Link>
                         </div>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-2 text-xs text-sky-800">Se não for nenhum, continue o cadastro abaixo.</p>
+                  <p className="mt-2 text-xs text-sky-800">Clique no cliente para editar a ficha aqui mesmo. Se não for nenhum, continue o cadastro abaixo.</p>
                 </div>
               ) : (
                 <p className="flex items-center gap-1.5 text-xs text-emerald-700">
@@ -367,13 +378,13 @@ export function FormNovoCliente() {
                     {p.nascimento ? `, nasc. ${dataBR(p.nascimento)}` : ""}
                     {p.cpfFinal ? `, CPF final ${p.cpfFinal}` : ", sem CPF"})
                   </span>
-                  <Link href={`/clientes/${p.id}?editar=1#editar`} className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); setEditando(p.id); }} className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700">
                     <Pencil className="size-3" aria-hidden /> Editar ficha
-                  </Link>
+                  </button>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-amber-800">Se for a mesma pessoa, toque em &quot;Editar ficha&quot; e complete lá (CPF, viagens). Se for outra pessoa com o mesmo nome, marque abaixo.</p>
+            <p className="mt-2 text-amber-800">Se for a mesma pessoa, toque em &quot;Editar ficha&quot; e complete ali mesmo (CPF, viagens). Se for outra pessoa com o mesmo nome, marque abaixo.</p>
             <label className="mt-2 flex items-center gap-2 font-medium">
               <input type="checkbox" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} className="size-4" /> É outra pessoa, pode salvar
             </label>
@@ -449,6 +460,7 @@ export function FormNovoCliente() {
           <p className="mt-2 text-sm text-slate-500">Os clientes que você salvar aparecem aqui, para conferir sem sair da página.</p>
         )}
       </aside>
+      {editando !== null ? <EditarRapido id={editando} aoFechar={fecharEdicao} aoSalvar={fichaSalva} /> : null}
     </div>
   );
 }
