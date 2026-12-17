@@ -139,7 +139,7 @@ export function FormNovoCliente() {
         if (c) c.value = cidade;
         if (a) a.checked = aceita;
       }
-      nascRef.current?.focus();
+      cpfRef.current?.focus();
     } else if (estado.campo === "cpf") {
       cpfRef.current?.focus();
     }
@@ -175,12 +175,12 @@ export function FormNovoCliente() {
     return partesNome.every((p) => n.includes(p));
   });
 
-  function conferirParecidos() {
+  function conferirParecidos(cpfAgora: string = cpf) {
     const f = formRef.current;
     if (!f) return;
     const nome = (f.elements.namedItem("nome") as HTMLInputElement).value;
     verificar(async () => {
-      const r = await verificarCliente({ nome, cpf, nascimento, telefone });
+      const r = await verificarCliente({ nome, cpf: cpfAgora, nascimento, telefone });
       setParecidos(r);
       setConfirmado(false);
     });
@@ -190,6 +190,8 @@ export function FormNovoCliente() {
     gravarSalvos([]);
   }
 
+  const mesmoCpf = diag.estado === "ok" ? parecidos.filter((p) => p.motivo === "mesmo CPF") : [];
+
   const bloqueado = enviando || diag.estado === "invalido" || diag.estado === "incompleto";
 
   return (
@@ -197,20 +199,82 @@ export function FormNovoCliente() {
       <form ref={formRef} action={enviar} onKeyDown={enterProximoCampo} className="cartao space-y-5 p-6">
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold text-slate-900">Dados do cliente</legend>
-          <label className="block text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium text-slate-700">Data de nascimento <span className="font-normal text-slate-400">· comece por aqui: mostra quem já está cadastrado</span></span>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium text-slate-700">CPF <span className="font-normal text-slate-400">· comece por aqui</span></span>
+            <input
+              ref={cpfRef}
+              name="cpf"
+              autoFocus
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={14}
+              placeholder="000.000.000-00"
+              value={cpf}
+              onChange={(e) => {
+                const novo = formatarCpf(e.target.value);
+                setCpf(novo);
+                if (diagnosticoCpf(novo).estado === "ok" && novo !== cpf) conferirParecidos(novo);
+              }}
+              onBlur={() => {
+                setCpfTocado(true);
+                if (diag.estado === "ok") conferirParecidos();
+              }}
+              aria-invalid={cpfComErro}
+              aria-describedby="cpf-aviso"
+              className={`campo ${cpfComErro ? "border-red-400 bg-red-50 focus:border-red-500" : diag.estado === "ok" ? "border-emerald-400" : ""}`}
+            />
+            <span id="cpf-aviso" className={`mt-1 flex items-start gap-1 text-xs ${cpfComErro ? "text-red-700" : diag.estado === "ok" ? "text-emerald-700" : "text-slate-400"}`}>
+              {cpfComErro ? <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden /> : diag.estado === "ok" ? <CircleCheck className="mt-px size-3.5 shrink-0" aria-hidden /> : null}
+              {diag.estado === "vazio"
+                ? "Se souber, informe: é o que junta com as reservas do site."
+                : diag.estado === "incompleto" && !cpfTocado
+                  ? diag.mensagem
+                  : diag.mensagem}
+            </span>
+            {diag.estado === "invalido" ? (
+              <button type="button" onClick={() => setCpf("")} className="mt-1 text-xs font-medium text-slate-500 underline hover:text-slate-700">
+                Não tenho o CPF certo agora: salvar sem CPF
+              </button>
+            ) : null}
+          </label>
+
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium text-slate-700">Data de nascimento <span className="font-normal text-slate-400">· mostra quem já está cadastrado</span></span>
             <input
               ref={nascRef}
               name="nascimento"
               type="date"
-              className="campo sm:max-w-xs"
-              autoFocus
+              className="campo"
               value={nascimento}
               onChange={(e) => mudarNascimento(e.target.value)}
-              onBlur={conferirParecidos}
+              onBlur={() => conferirParecidos()}
             />
             {avisoNascimento(nascimento) ? <span className="mt-1 block text-xs text-amber-700">{avisoNascimento(nascimento)}</span> : null}
           </label>
+
+          {mesmoCpf.length ? (
+            <div role="alert" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm sm:col-span-2">
+              <p className="mb-2 font-semibold text-sky-900">Esse CPF já está cadastrado:</p>
+              <ul className="space-y-2">
+                {mesmoCpf.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-sky-100">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-900">{p.nome}</p>
+                      <p className="text-xs text-slate-500">{p.nascimento ? `nasc. ${dataBR(p.nascimento)}` : "sem data de nascimento"}</p>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <Link href={`/clientes/${p.id}?editar=1#editar`} className="inline-flex items-center gap-1 rounded-lg bg-primaria px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90">
+                        <Pencil className="size-3.5" aria-hidden /> Editar ficha
+                      </Link>
+                      <Link href={`/clientes/${p.id}`} target="_blank" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
+                        Ver <ExternalLink className="size-3" aria-hidden />
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {nascimento && mesmaData !== null ? (
             <div className="sm:col-span-2" aria-live="polite">
@@ -254,43 +318,9 @@ export function FormNovoCliente() {
 
           <div className="sm:col-span-2">
             <Campo rotulo="Nome completo *">
-              <input ref={nomeRef} name="nome" required minLength={3} maxLength={150} className="campo" autoComplete="off" onChange={(e) => setNomeDigitado(e.target.value)} onBlur={conferirParecidos} />
+              <input ref={nomeRef} name="nome" required minLength={3} maxLength={150} className="campo" autoComplete="off" onChange={(e) => setNomeDigitado(e.target.value)} onBlur={() => conferirParecidos()} />
             </Campo>
           </div>
-
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">CPF</span>
-            <input
-              ref={cpfRef}
-              name="cpf"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={14}
-              placeholder="000.000.000-00"
-              value={cpf}
-              onChange={(e) => setCpf(formatarCpf(e.target.value))}
-              onBlur={() => {
-                setCpfTocado(true);
-                if (diag.estado === "ok") conferirParecidos();
-              }}
-              aria-invalid={cpfComErro}
-              aria-describedby="cpf-aviso"
-              className={`campo ${cpfComErro ? "border-red-400 bg-red-50 focus:border-red-500" : diag.estado === "ok" ? "border-emerald-400" : ""}`}
-            />
-            <span id="cpf-aviso" className={`mt-1 flex items-start gap-1 text-xs ${cpfComErro ? "text-red-700" : diag.estado === "ok" ? "text-emerald-700" : "text-slate-400"}`}>
-              {cpfComErro ? <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden /> : diag.estado === "ok" ? <CircleCheck className="mt-px size-3.5 shrink-0" aria-hidden /> : null}
-              {diag.estado === "vazio"
-                ? "Se souber, informe: é o que junta com as reservas do site."
-                : diag.estado === "incompleto" && !cpfTocado
-                  ? diag.mensagem
-                  : diag.mensagem}
-            </span>
-            {diag.estado === "invalido" ? (
-              <button type="button" onClick={() => setCpf("")} className="mt-1 text-xs font-medium text-slate-500 underline hover:text-slate-700">
-                Não tenho o CPF certo agora: salvar sem CPF
-              </button>
-            ) : null}
-          </label>
 
           <Campo rotulo="WhatsApp">
             <input name="telefone" type="tel" inputMode="tel" maxLength={16} className="campo" placeholder="(11) 90000-0000" value={telefone} onChange={(e) => setTelefone(formatarTelefone(e.target.value))} />
