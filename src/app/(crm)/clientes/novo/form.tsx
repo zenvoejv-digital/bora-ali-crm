@@ -200,7 +200,7 @@ export function FormNovoCliente() {
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold text-slate-900">Dados do cliente</legend>
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">CPF <span className="font-normal text-slate-400">· comece por aqui</span></span>
+            <span className="mb-1 block font-medium text-slate-700">CPF</span>
             <input
               ref={cpfRef}
               name="cpf"
@@ -226,7 +226,7 @@ export function FormNovoCliente() {
             <span id="cpf-aviso" className={`mt-1 flex items-start gap-1 text-xs ${cpfComErro ? "text-red-700" : diag.estado === "ok" ? "text-emerald-700" : "text-slate-400"}`}>
               {cpfComErro ? <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden /> : diag.estado === "ok" ? <CircleCheck className="mt-px size-3.5 shrink-0" aria-hidden /> : null}
               {diag.estado === "vazio"
-                ? "Se souber, informe: é o que junta com as reservas do site."
+                ? "Mostra na hora se já tem cadastro."
                 : diag.estado === "incompleto" && !cpfTocado
                   ? diag.mensagem
                   : diag.mensagem}
@@ -239,7 +239,7 @@ export function FormNovoCliente() {
           </label>
 
           <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Data de nascimento <span className="font-normal text-slate-400">· mostra quem já está cadastrado</span></span>
+            <span className="mb-1 block font-medium text-slate-700">Data de nascimento</span>
             <input
               ref={nascRef}
               name="nascimento"
@@ -249,7 +249,7 @@ export function FormNovoCliente() {
               onChange={(e) => mudarNascimento(e.target.value)}
               onBlur={() => conferirParecidos()}
             />
-            {avisoNascimento(nascimento) ? <span className="mt-1 block text-xs text-amber-700">{avisoNascimento(nascimento)}</span> : null}
+            {avisoNascimento(nascimento) ? <span className="mt-1 block text-xs text-amber-700">{avisoNascimento(nascimento)}</span> : <span className="mt-1 block text-xs text-slate-400">Mostra na hora quem já está cadastrado.</span>}
           </label>
 
           {mesmoCpf.length ? (
