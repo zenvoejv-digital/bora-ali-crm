@@ -1,5 +1,7 @@
 "use client";
 
+import { enterProximoCampo } from "@/lib/enter-proximo-campo";
+
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { CircleAlert, CircleCheck, ExternalLink, Pencil, Plus, TriangleAlert, Trash2, UserCheck } from "lucide-react";
@@ -192,7 +194,7 @@ export function FormNovoCliente() {
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <form ref={formRef} action={enviar} className="cartao space-y-5 p-6">
+      <form ref={formRef} action={enviar} onKeyDown={enterProximoCampo} className="cartao space-y-5 p-6">
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold text-slate-900">Dados do cliente</legend>
           <label className="block text-sm sm:col-span-2">

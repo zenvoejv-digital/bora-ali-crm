@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { CircleAlert, CircleCheck } from "lucide-react";
+import { enterProximoCampo } from "@/lib/enter-proximo-campo";
 
 export type EstadoAcao = { ok: boolean; mensagem?: string } | null;
 
@@ -27,7 +28,7 @@ export function FormAcao({
   }, [estado, limparAoSalvar]);
 
   return (
-    <form ref={ref} action={enviar} className={className ?? "space-y-3"}>
+    <form ref={ref} action={enviar} onKeyDown={enterProximoCampo} className={className ?? "space-y-3"}>
       {children}
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <button type="submit" disabled={enviando} className="botao-primario">
