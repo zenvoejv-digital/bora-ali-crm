@@ -272,8 +272,8 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
               <dt className="text-slate-500">Novidades</dt><dd className="text-slate-800">{c.aceita_novidades ? "Aceita" : "Não"}</dd>
             </dl>
             {c.observacoes ? <p className="mb-4 whitespace-pre-line rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{c.observacoes}</p> : null}
-            <details>
-              <summary className="cursor-pointer text-sm font-semibold text-primaria">Editar dados</summary>
+            <details id="editar" open={!!sp.editar} className="scroll-mt-24">
+              <summary className="cursor-pointer text-sm font-semibold text-primaria">Editar ficha</summary>
               {c.origem !== "cadastro" ? (
                 <p className="mt-2 text-xs text-slate-500">Este cliente veio do site: se ele fizer outra reserva, os dados da reserva atualizam a ficha.</p>
               ) : null}

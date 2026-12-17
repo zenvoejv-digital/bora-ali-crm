@@ -80,6 +80,29 @@ async function buscarParecidos(
   }));
 }
 
+export type ClienteMesmaData = { id: number; nome: string; cpfFinal: string | null; telefone: string | null; cidade: string | null; viagens: number };
+
+/** Quem já está cadastrado com esta data de nascimento (para achar o cliente antes de cadastrar de novo). */
+export async function clientesPorNascimento(nascimento: string): Promise<ClienteMesmaData[]> {
+  await exigirModulo("clientes");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento)) return [];
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("clientes")
+    .select("id, nome, cpf, telefone, cidade, viagens_anteriores(count)")
+    .eq("nascimento", nascimento)
+    .order("nome")
+    .limit(30);
+  return (data ?? []).map((c) => ({
+    id: c.id as number,
+    nome: c.nome as string,
+    cpfFinal: c.cpf ? String(c.cpf).slice(-2) : null,
+    telefone: (c.telefone as string | null) ?? null,
+    cidade: (c.cidade as string | null) ?? null,
+    viagens: Number((c.viagens_anteriores as unknown as { count: number }[] | null)?.[0]?.count ?? 0),
+  }));
+}
+
 /** Conferência enquanto digita (ao sair do campo): já existe alguém assim? */
 export async function verificarCliente(dados: { nome: string; cpf: string; nascimento: string; telefone: string }): Promise<DuplicadoEncontrado[]> {
   await exigirModulo("clientes");

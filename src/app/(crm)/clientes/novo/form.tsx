@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { CircleAlert, CircleCheck, ExternalLink, Plus, TriangleAlert, Trash2, UserCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, ExternalLink, Pencil, Plus, TriangleAlert, Trash2, UserCheck } from "lucide-react";
 import { Campo } from "@/components/form-acao";
 import { cpfMascarado, diagnosticoCpf, formatarCpf } from "@/lib/cpf";
-import { criarCliente, verificarCliente, type ClienteSalvo, type DuplicadoEncontrado, type EstadoCadastro } from "../actions";
+import { clientesPorNascimento, criarCliente, verificarCliente, type ClienteMesmaData, type ClienteSalvo, type DuplicadoEncontrado, type EstadoCadastro } from "../actions";
+import { normalizarNome } from "@/lib/duplicados";
 
 const CHAVE = "bora-ali:cadastrados-agora";
 
@@ -78,6 +79,8 @@ export function FormNovoCliente() {
   const [estado, enviar, enviando] = useActionState<EstadoCadastro, FormData>(criarCliente, null);
   const formRef = useRef<HTMLFormElement>(null);
   const nomeRef = useRef<HTMLInputElement>(null);
+  const nascRef = useRef<HTMLInputElement>(null);
+  const ultimaBusca = useRef(0);
   const cpfRef = useRef<HTMLInputElement>(null);
 
   const [viagens, setViagens] = useState(1);
@@ -85,6 +88,9 @@ export function FormNovoCliente() {
   const [cpfTocado, setCpfTocado] = useState(false);
   const [telefone, setTelefone] = useState("");
   const [nascimento, setNascimento] = useState("");
+  const [mesmaData, setMesmaData] = useState<ClienteMesmaData[] | null>(null);
+  const [buscandoData, setBuscandoData] = useState(false);
+  const [nomeDigitado, setNomeDigitado] = useState("");
   const [parecidos, setParecidos] = useState<DuplicadoEncontrado[]>([]);
   const [confirmado, setConfirmado] = useState(false);
   const salvos = parse(useSyncExternalStore(assinar, lerBruto, () => "[]"));
@@ -103,6 +109,8 @@ export function FormNovoCliente() {
       setCpfTocado(false);
       setTelefone("");
       setNascimento("");
+      setMesmaData(null);
+      setNomeDigitado("");
       setParecidos([]);
       setConfirmado(false);
       setViagens(1);
@@ -129,11 +137,41 @@ export function FormNovoCliente() {
         if (c) c.value = cidade;
         if (a) a.checked = aceita;
       }
-      nomeRef.current?.focus();
+      nascRef.current?.focus();
     } else if (estado.campo === "cpf") {
       cpfRef.current?.focus();
     }
   }, [estado]);
+
+  /** Data completa: mostra na hora quem já está cadastrado com esse nascimento. */
+  function mudarNascimento(v: string) {
+    setNascimento(v);
+    const ano = Number(v.slice(0, 4));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || ano < 1900 || ano > new Date().getFullYear()) {
+      setMesmaData(null);
+      return;
+    }
+    const id = ++ultimaBusca.current;
+    setBuscandoData(true);
+    clientesPorNascimento(v)
+      .then((r) => {
+        if (id === ultimaBusca.current) setMesmaData(r);
+      })
+      .catch(() => {
+        if (id === ultimaBusca.current) setMesmaData([]);
+      })
+      .finally(() => {
+        if (id === ultimaBusca.current) setBuscandoData(false);
+      });
+  }
+
+  // com o nome começando a ser digitado, a lista fica só com quem combina
+  const partesNome = normalizarNome(nomeDigitado).split(" ").filter(Boolean);
+  const mesmaDataFiltrada = (mesmaData ?? []).filter((c) => {
+    if (!partesNome.length) return true;
+    const n = normalizarNome(c.nome);
+    return partesNome.every((p) => n.includes(p));
+  });
 
   function conferirParecidos() {
     const f = formRef.current;
@@ -157,9 +195,64 @@ export function FormNovoCliente() {
       <form ref={formRef} action={enviar} className="cartao space-y-5 p-6">
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold text-slate-900">Dados do cliente</legend>
+          <label className="block text-sm sm:col-span-2">
+            <span className="mb-1 block font-medium text-slate-700">Data de nascimento <span className="font-normal text-slate-400">· comece por aqui: mostra quem já está cadastrado</span></span>
+            <input
+              ref={nascRef}
+              name="nascimento"
+              type="date"
+              className="campo sm:max-w-xs"
+              autoFocus
+              value={nascimento}
+              onChange={(e) => mudarNascimento(e.target.value)}
+              onBlur={conferirParecidos}
+            />
+            {avisoNascimento(nascimento) ? <span className="mt-1 block text-xs text-amber-700">{avisoNascimento(nascimento)}</span> : null}
+          </label>
+
+          {nascimento && mesmaData !== null ? (
+            <div className="sm:col-span-2" aria-live="polite">
+              {buscandoData ? (
+                <p className="text-xs text-slate-400">Procurando…</p>
+              ) : mesmaDataFiltrada.length ? (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm">
+                  <p className="mb-2 font-semibold text-sky-900">
+                    {mesmaDataFiltrada.length === 1 ? "Já tem 1 cliente" : `Já tem ${mesmaDataFiltrada.length} clientes`} com nascimento em {dataBR(nascimento)}
+                    {nomeDigitado.trim() && mesmaDataFiltrada.length < (mesmaData?.length ?? 0) ? " com esse nome" : ""}. É algum deles?
+                  </p>
+                  <ul className="space-y-2">
+                    {mesmaDataFiltrada.map((c) => (
+                      <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-sky-100">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-slate-900">{c.nome}</p>
+                          <p className="text-xs text-slate-500">
+                            {[c.telefone, c.cidade, c.cpfFinal ? `CPF final ${c.cpfFinal}` : "sem CPF", `${c.viagens} viage${c.viagens === 1 ? "m" : "ns"}`].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-2">
+                          <Link href={`/clientes/${c.id}?editar=1#editar`} className="inline-flex items-center gap-1 rounded-lg bg-primaria px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90">
+                            <Pencil className="size-3.5" aria-hidden /> Editar ficha
+                          </Link>
+                          <Link href={`/clientes/${c.id}`} target="_blank" className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50">
+                            Ver <ExternalLink className="size-3" aria-hidden />
+                          </Link>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-xs text-sky-800">Se não for nenhum, continue o cadastro abaixo.</p>
+                </div>
+              ) : (
+                <p className="flex items-center gap-1.5 text-xs text-emerald-700">
+                  <CircleCheck className="size-3.5" aria-hidden /> Ninguém cadastrado com essa data{nomeDigitado.trim() ? " e esse nome" : ""}. Pode cadastrar.
+                </p>
+              )}
+            </div>
+          ) : null}
+
           <div className="sm:col-span-2">
             <Campo rotulo="Nome completo *">
-              <input ref={nomeRef} name="nome" required minLength={3} maxLength={150} className="campo" autoComplete="off" autoFocus onBlur={conferirParecidos} />
+              <input ref={nomeRef} name="nome" required minLength={3} maxLength={150} className="campo" autoComplete="off" onChange={(e) => setNomeDigitado(e.target.value)} onBlur={conferirParecidos} />
             </Campo>
           </div>
 
@@ -197,11 +290,6 @@ export function FormNovoCliente() {
             ) : null}
           </label>
 
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium text-slate-700">Data de nascimento</span>
-            <input name="nascimento" type="date" className="campo" value={nascimento} onChange={(e) => setNascimento(e.target.value)} onBlur={conferirParecidos} />
-            {avisoNascimento(nascimento) ? <span className="mt-1 block text-xs text-amber-700">{avisoNascimento(nascimento)}</span> : null}
-          </label>
           <Campo rotulo="WhatsApp">
             <input name="telefone" type="tel" inputMode="tel" maxLength={16} className="campo" placeholder="(11) 90000-0000" value={telefone} onChange={(e) => setTelefone(formatarTelefone(e.target.value))} />
           </Campo>
@@ -247,10 +335,13 @@ export function FormNovoCliente() {
                     {p.nascimento ? `, nasc. ${dataBR(p.nascimento)}` : ""}
                     {p.cpfFinal ? `, CPF final ${p.cpfFinal}` : ", sem CPF"})
                   </span>
+                  <Link href={`/clientes/${p.id}?editar=1#editar`} className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-700">
+                    <Pencil className="size-3" aria-hidden /> Editar ficha
+                  </Link>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-amber-800">Se for a mesma pessoa, abra a ficha e complete lá (CPF, viagens). Se for outra pessoa com o mesmo nome, marque abaixo.</p>
+            <p className="mt-2 text-amber-800">Se for a mesma pessoa, toque em &quot;Editar ficha&quot; e complete lá (CPF, viagens). Se for outra pessoa com o mesmo nome, marque abaixo.</p>
             <label className="mt-2 flex items-center gap-2 font-medium">
               <input type="checkbox" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} className="size-4" /> É outra pessoa, pode salvar
             </label>
