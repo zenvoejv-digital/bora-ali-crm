@@ -42,6 +42,8 @@ export type ViagemAgenda = {
   inclusos: string | null;
   nao_inclusos: string | null;
   grupo_minimo: number | null;
+  horario_saida: string | null;
+  horario_retorno: string | null;
 };
 
 /** O que o site recebe (igual ao que a planilha mandava). */
@@ -62,6 +64,13 @@ export type ViagemSite = {
   fotos: string[];
   descricao: string;
   inclusos?: string;
+  naoInclusos?: string;
+  grupoMinimo?: number;
+  horarioSaida?: string;
+  horarioRetorno?: string;
+  /** datas completas (AAAA-MM-DD), para o site escrever ida e volta */
+  dataIda?: string;
+  dataVolta?: string;
   criancas?: { isentaAte: number | null; faixas: FaixaCrianca[]; aviso: string };
 };
 
@@ -124,6 +133,12 @@ export function paraSite(v: ViagemAgenda): ViagemSite {
     descricao: v.descricao ?? "",
   };
   if (v.inclusos) o.inclusos = v.inclusos;
+  if (v.nao_inclusos) o.naoInclusos = v.nao_inclusos;
+  if (v.grupo_minimo) o.grupoMinimo = v.grupo_minimo;
+  if (v.horario_saida) o.horarioSaida = v.horario_saida;
+  if (v.horario_retorno) o.horarioRetorno = v.horario_retorno;
+  o.dataIda = v.data_ida;
+  if (v.data_volta && v.data_volta !== v.data_ida) o.dataVolta = v.data_volta;
   const faixas = Array.isArray(v.criancas_faixas) ? v.criancas_faixas : [];
   if (v.criancas_isenta_ate != null || faixas.length || v.criancas_aviso) {
     o.criancas = { isentaAte: v.criancas_isenta_ate, faixas, aviso: v.criancas_aviso ?? "" };
@@ -229,6 +244,8 @@ export function deViagemDaPlanilha(v: ViagemSite & { criancas?: { isentaAte: num
     inclusos: v.inclusos || null,
     nao_inclusos: null,
     grupo_minimo: null,
+    horario_saida: null,
+    horario_retorno: null,
   };
 }
 

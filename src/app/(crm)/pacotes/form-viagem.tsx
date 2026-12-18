@@ -197,6 +197,21 @@ export function FormViagem({ viagem }: { viagem?: ViagemAgenda }) {
       </fieldset>
 
       <fieldset className="cartao grid gap-4 p-5 sm:grid-cols-2">
+        <legend className="text-sm font-semibold text-slate-900">Saída e embarque (aparece nos detalhes da viagem no site)</legend>
+        <Campo rotulo="Saída do ônibus" dica='Ex.: "05:00 de Sorocaba" ou "Sexta às 22h".'>
+          <input name="horario_saida" maxLength={120} className="campo" defaultValue={viagem?.horario_saida ?? ""} />
+        </Campo>
+        <Campo rotulo="Retorno previsto" dica='Ex.: "Domingo, chegada por volta das 23h".'>
+          <input name="horario_retorno" maxLength={120} className="campo" defaultValue={viagem?.horario_retorno ?? ""} />
+        </Campo>
+        <div className="sm:col-span-2">
+          <Campo rotulo="Pontos de embarque só desta viagem" dica='Um por linha, com o horário se quiser. Ex.: "Salto · Rodoviária · 05:30". Vazio = os pontos de sempre.'>
+            <textarea name="embarques" rows={4} className="campo" defaultValue={(viagem?.embarques ?? []).join("\n")} />
+          </Campo>
+        </div>
+      </fieldset>
+
+      <fieldset className="cartao grid gap-4 p-5 sm:grid-cols-2">
         <legend className="text-sm font-semibold text-slate-900">Crianças</legend>
         <Campo rotulo="Não paga até (anos)" dica="Vazio = regra geral do site.">
           <input name="criancas_isenta_ate" type="number" min={0} max={17} className="campo" defaultValue={viagem?.criancas_isenta_ate ?? ""} />
@@ -210,22 +225,19 @@ export function FormViagem({ viagem }: { viagem?: ViagemAgenda }) {
       </fieldset>
 
       <details className="cartao p-5">
-        <summary className="cursor-pointer text-sm font-semibold text-slate-900">Contrato, embarques e ajustes do site</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-slate-900">Contrato (inclusos, não inclusos, grupo mínimo) e ajustes do site</summary>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <Campo rotulo="Serviços inclusos (contrato)" dica="Vazio = transporte rodoviário de ida e volta.">
+            <Campo rotulo="Serviços inclusos (contrato e site)" dica="Vazio = transporte rodoviário de ida e volta.">
               <textarea name="inclusos" rows={2} maxLength={1000} className="campo" defaultValue={viagem?.inclusos ?? ""} />
             </Campo>
           </div>
           <div className="sm:col-span-2">
-            <Campo rotulo="Não inclusos (contrato)" dica="Vazio = texto padrão.">
+            <Campo rotulo="Não inclusos (contrato e site)" dica="Vazio = texto padrão.">
               <textarea name="nao_inclusos" rows={2} maxLength={1000} className="campo" defaultValue={viagem?.nao_inclusos ?? ""} />
             </Campo>
           </div>
           <Campo rotulo="Grupo mínimo para sair"><input name="grupo_minimo" type="number" min={1} max={500} className="campo" defaultValue={viagem?.grupo_minimo ?? ""} /></Campo>
-          <Campo rotulo="Pontos de embarque só desta viagem" dica="Um por linha. Vazio = os pontos de sempre.">
-            <textarea name="embarques" rows={3} className="campo" defaultValue={(viagem?.embarques ?? []).join("\n")} />
-          </Campo>
           <Campo rotulo="Texto da data no card" dica={auto ? `Vazio = "${auto.data}"` : "Vazio = automático"}>
             <input name="data_texto" maxLength={40} className="campo" defaultValue={viagem?.data_texto ?? ""} />
           </Campo>

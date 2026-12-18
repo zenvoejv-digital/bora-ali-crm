@@ -40,6 +40,10 @@ export type Reserva = {
   pixConferido: boolean;
   quitarAte: string;
   pagarAgora: string;
+  /** parcelas do cartão de crédito (1 = à vista) */
+  parcelas: number;
+  /** "Pago", "Sinal pago", "Parcelado 6x"… (como o cliente pagou, para a lista) */
+  rotuloPagamento: string;
   /** link do último comprovante (Drive) e o resultado da leitura automática */
   comprovanteUrl: string;
   comprovanteLeitura: string;
@@ -83,6 +87,15 @@ export function corStatus(status: string): string {
 
 const SELECT =
   "codigo, ordem, recebido_em, status, viagem_id, destino, data_viagem, tipo, nome, telefone, embarque, pagamento, total_reserva, valor_passageiro, cliente_id, dados";
+
+/** Como foi pago: "Parcelado 6x" no cartão de crédito em parcelas; senão o próprio status de pagamento. */
+export function rotuloPagamento(status: string, pagamento: string, parcelas: number): string {
+  const pago = status === "Pago" || status === "Sinal pago";
+  if (!pago) return "";
+  if (/cr[eé]dito/i.test(pagamento) && parcelas > 1) return `${status === "Pago" ? "Parcelado" : "Sinal parcelado"} ${parcelas}x no cartão`;
+  if (/cr[eé]dito|d[eé]bito/i.test(pagamento)) return `${status} no cartão`;
+  return `${status}${/pix/i.test(pagamento) || !pagamento ? " no Pix" : ""}`;
+}
 
 /** só aceita links do Google Drive/Docs (vêm da planilha) */
 function linkDrive(url: string): string {
@@ -131,6 +144,8 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       pixConferido: texto(d, "Pix conferido").toUpperCase() === "TRUE",
       quitarAte: texto(d, "Quitar até"),
       pagarAgora: texto(d, "Pagar agora"),
+      parcelas: Math.max(1, Number(texto(d, "Parcelas").replace(/\D/g, "")) || 1),
+      rotuloPagamento: rotuloPagamento(c.status ?? "", c.pagamento ?? texto(d, "Pagamento"), Number(texto(d, "Parcelas").replace(/\D/g, "")) || 1),
       comprovanteUrl: linkDrive(texto(d, "_comprovante_url")),
       comprovanteLeitura: texto(d, "_comprovante_leitura"),
       leituraTom: /✓/.test(texto(d, "_comprovante_leitura")) ? "ok" : texto(d, "_comprovante_leitura") ? "alerta" : "",

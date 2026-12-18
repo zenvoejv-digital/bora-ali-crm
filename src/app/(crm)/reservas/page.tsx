@@ -187,7 +187,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                         </ul>
                       ) : null}
                     </td>
-                    <td className="px-5 py-3">{podeMudar ? <StatusReservaSelect key={r.codigo} codigo={r.codigo} status={r.status} cor={corStatus(r.status)} /> : <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>}</td>
+                    <td className="px-5 py-3">{podeMudar ? <StatusReservaSelect key={r.codigo} codigo={r.codigo} status={r.status} cor={corStatus(r.status)} /> : <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>}
+                      {r.rotuloPagamento ? <p className="mt-1 text-[11px] font-semibold text-emerald-700">{r.rotuloPagamento}</p> : null}</td>
                     <td className="px-5 py-3">
                       <p className="text-slate-800">{formatarMoeda(r.total)}</p>
                       <p className="text-xs text-slate-500">

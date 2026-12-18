@@ -83,7 +83,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
               <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
                 <div><dt className="text-xs text-slate-500">Total</dt><dd className="font-semibold">{brl(total)}</dd></div>
                 <div><dt className="text-xs text-slate-500">Sinal</dt><dd className="font-semibold">{brl(sinal)}</dd></div>
-                <div><dt className="text-xs text-slate-500">Pagamento</dt><dd>{String(d.Pagamento ?? "—")}{String(d["Pagar agora"] ?? "").startsWith("Valor total") ? " · quitar já" : ""}</dd></div>
+                <div><dt className="text-xs text-slate-500">Pagamento</dt><dd>{String(d.Pagamento ?? "—")}{Number(String(d.Parcelas ?? "").replace(/\D/g, "")) > 1 ? ` em ${String(d.Parcelas).replace(/\D/g, "")}x` : ""}{String(d["Pagar agora"] ?? "").startsWith("Valor total") ? " · quitar já" : ""}</dd></div>
                 <div>
                   <dt className="text-xs text-slate-500">{status === "Aguardando sinal" ? "Prazo do sinal" : "Quitar até"}</dt>
                   <dd>{status === "Aguardando sinal" ? (prazoSinal ? fmtDataHoraSP(prazoSinal) : "—") : status === "Pago" ? "Quitado" : quitar ? fmtDataSP(quitar) : "—"}</dd>
