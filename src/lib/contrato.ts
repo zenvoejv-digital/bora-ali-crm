@@ -258,4 +258,6 @@ export async function sha256Hex(texto: string): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Página do site onde o cliente vê a reserva, paga o restante pelo Pix e anexa o comprovante. */
+export const linkPagarSite = (codigo: string, k: string) => `${SITE_URL}/?pagar=${encodeURIComponent(codigo)}&k=${encodeURIComponent(k)}`;
 export const linkContratoSite = (codigo: string, k: string) => `${SITE_URL}/contrato?c=${encodeURIComponent(codigo)}&k=${encodeURIComponent(k)}`;

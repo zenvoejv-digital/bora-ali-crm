@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chavesDaPlanilha, statusParaPlanilha } from "@/lib/planilha";
 import { novoStatusDaLinha, type StatusReserva } from "@/lib/reserva-site";
 import { inicioViagem, numeroBr, prazoQuitacao, type LinhaReserva } from "@/lib/contrato";
-import { conferirValor, valoresDoTexto } from "@/lib/comprovante";
+import { conferirValor, valoresDoTexto, parteAutomatica, type Parte } from "@/lib/comprovante";
 import { paraSite, type ViagemAgenda } from "@/lib/viagens";
 
 export type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
@@ -138,7 +138,7 @@ export async function textoDoComprovante(bytes: Uint8Array, tipo: string): Promi
   }
 }
 
-export type ComprovanteGuardado = { caminho: string; tipo: string; em: string; por: string; leitura: string; valor: number | null };
+export type ComprovanteGuardado = { caminho: string; tipo: string; em: string; por: string; leitura: string; valor: number | null; parte?: Parte };
 
 /** Lê o comprovante e anota a conferência no contratante. */
 export async function lerEAnotarComprovante(admin: Admin, codigo: string, caminho: string, bytes: Uint8Array, tipo: string) {
@@ -146,10 +146,11 @@ export async function lerEAnotarComprovante(admin: Admin, codigo: string, caminh
   const linhas = await linhasDaReserva(admin, codigo);
   const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
   if (!c) return;
-  const conf = conferirValor(valoresDoTexto(texto), numeroBr(c.dados["Sinal (50%)"]), numeroBr(c.dados["Total da reserva"]) || numeroBr(c.total_reserva));
   const lista = (Array.isArray(c.dados._crm_comprovantes) ? c.dados._crm_comprovantes : []) as ComprovanteGuardado[];
+  const parte = lista.find((x) => x.caminho === caminho)?.parte;
+  const conf = conferirValor(valoresDoTexto(texto), numeroBr(c.dados["Sinal (50%)"]), numeroBr(c.dados["Total da reserva"]) || numeroBr(c.total_reserva), parte);
   const nova = lista.map((x) => (x.caminho === caminho ? { ...x, leitura: conf.texto, valor: conf.valor } : x));
-  await anotar(admin, c.id, { _crm_comprovantes: nova, _crm_comprovante_leitura: conf.texto });
+  await anotar(admin, c.id, parte === "restante" ? { _crm_comprovantes: nova, _crm_restante_leitura: conf.texto } : { _crm_comprovantes: nova, _crm_comprovante_leitura: conf.texto });
 }
 
 export async function guardarArquivo(admin: Admin, caminho: string, bytes: Uint8Array, tipo: string) {
@@ -163,27 +164,37 @@ export async function lerArquivo(admin: Admin, caminho: string): Promise<{ bytes
   return { bytes: await data.arrayBuffer(), tipo: data.type || "application/octet-stream" };
 }
 
-/** Comprovante novo (do site ou do gestor): guarda, confirma a vaga se ainda não estava paga e lê o valor. */
-export async function receberComprovante(admin: Admin, codigo: string, bytes: Uint8Array, tipo: string, ext: string, por: string, origem: "site" | "crm") {
+/** Comprovante novo (do site ou do gestor), separado por parte (sinal, restante ou valor total):
+ * guarda, confirma o pagamento daquela parte e lê o valor comparando com o valor dela. */
+export async function receberComprovante(admin: Admin, codigo: string, bytes: Uint8Array, tipo: string, ext: string, por: string, origem: "site" | "crm", parteDita?: Parte) {
   const linhas = await linhasDaReserva(admin, codigo);
   const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
   if (!c) return { ok: false as const, motivo: "reserva" };
   if (c.status === "Cancelada" && origem === "site") return { ok: false as const, motivo: "cancelada" };
   const agora = new Date();
-  const caminho = `comprovantes/${codigo}/${agora.toISOString().replace(/[:.]/g, "-")}.${ext}`;
+  let status = c.status ?? "";
+  const quitaJa = /^Valor total/.test(String(c.dados["Pagar agora"] ?? ""));
+  const esperandoSinal = status === "Aguardando sinal" || status === "Prazo vencido";
+  // restante só existe depois do sinal; antes disso o comprovante é do sinal (ou do total, se escolheu quitar já)
+  let parte: Parte = parteDita ?? parteAutomatica(status, quitaJa);
+  if (esperandoSinal && parte === "restante") parte = quitaJa ? "total" : "sinal";
+  const caminho = `comprovantes/${codigo}/${parte}-${agora.toISOString().replace(/[:.]/g, "-")}.${ext}`;
   await guardarArquivo(admin, caminho, bytes, tipo);
   const lista = (Array.isArray(c.dados._crm_comprovantes) ? c.dados._crm_comprovantes : []) as ComprovanteGuardado[];
-  const item: ComprovanteGuardado = { caminho, tipo, em: agora.toISOString(), por, leitura: "Lendo o valor…", valor: null };
-  await anotar(admin, c.id, { _crm_comprovantes: [...lista, item], _crm_pix_conferido: false });
+  const item: ComprovanteGuardado = { caminho, tipo, em: agora.toISOString(), por, leitura: "Lendo o valor…", valor: null, parte };
+  // cada parte tem a sua conferência no banco: o restante novo não desfaz o "sinal conferido"
+  await anotar(admin, c.id, parte === "restante" ? { _crm_comprovantes: [...lista, item], _crm_restante_conferido: false, _crm_restante_em: agora.toISOString() } : { _crm_comprovantes: [...lista, item], _crm_pix_conferido: false });
 
-  let status = c.status ?? "";
-  if (status === "Aguardando sinal" || status === "Prazo vencido") {
-    const quitaJa = /^Valor total/.test(String(c.dados["Pagar agora"] ?? ""));
-    const novo: StatusReserva = quitaJa ? "Pago" : "Sinal pago";
-    const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(agora);
-    await mudarStatus(admin, codigo, novo, por, `${novo === "Pago" ? "Pagamento total" : "Sinal"} marcado pelo comprovante ${origem === "site" ? "enviado no site" : "anexado no CRM"} em ${quando}: conferir no Bradesco`);
+  const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(agora);
+  const onde = origem === "site" ? "enviado no site" : "anexado no CRM";
+  if (esperandoSinal) {
+    const novo: StatusReserva = parte === "sinal" ? "Sinal pago" : "Pago";
+    await mudarStatus(admin, codigo, novo, por, `${novo === "Pago" ? "Pagamento total" : "Sinal"} marcado pelo comprovante ${onde} em ${quando}: conferir no Bradesco`);
     status = novo;
+  } else if (status === "Sinal pago" && parte !== "sinal") {
+    await mudarStatus(admin, codigo, "Pago", por, `Restante marcado como pago pelo comprovante ${onde} em ${quando}: conferir no Bradesco`);
+    status = "Pago";
   }
   after(() => lerEAnotarComprovante(admin, codigo, caminho, bytes, tipo));
-  return { ok: true as const, status, caminho };
+  return { ok: true as const, status, caminho, parte };
 }

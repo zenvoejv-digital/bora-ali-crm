@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { CODIGO_OK, json, opcoes } from "@/lib/api/cors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chaveConfere, chaveDaReserva, linhasDaReserva, receberComprovante } from "@/lib/reserva-servidor";
-import { MAX_COMPROVANTE, TIPOS_COMPROVANTE } from "@/lib/comprovante";
+import { ehParte, MAX_COMPROVANTE, TIPOS_COMPROVANTE } from "@/lib/comprovante";
 import { linkContratoSite } from "@/lib/contrato";
 import { anotarNaPlanilha } from "@/lib/planilha";
 
@@ -35,10 +35,10 @@ export async function POST(req: Request) {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
 
-  const r = await receberComprovante(admin, codigo, bytes, m[1], TIPOS_COMPROVANTE[m[1]], "cliente (site)", "site");
+  const r = await receberComprovante(admin, codigo, bytes, m[1], TIPOS_COMPROVANTE[m[1]], "cliente (site)", "site", ehParte(x.parte) ? x.parte : undefined);
   if (!r.ok) return json({ ok: false, motivo: r.motivo });
   after(() => anotarNaPlanilha(codigo, { comprovante_url: `https://crm.boraaliexcursoes.com.br/reservas/${codigo}` }));
   const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
   const assinado = !!c?.dados._crm_contrato_em || /Assinado/.test(String(c?.dados.Contrato ?? ""));
-  return json({ ok: true, status: r.status, contrato: assinado ? "" : linkContratoSite(codigo, k) });
+  return json({ ok: true, status: r.status, parte: r.parte, contrato: assinado ? "" : linkContratoSite(codigo, k) });
 }

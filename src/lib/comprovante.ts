@@ -24,15 +24,45 @@ export function valoresDoTexto(texto: string): number[] {
   return [...out];
 }
 
-export type Conferencia = { valor: number | null; confere: "sinal" | "total" | null; texto: string };
+/** De qual pagamento é o comprovante. */
+export const PARTES = ["sinal", "restante", "total"] as const;
+export type Parte = (typeof PARTES)[number];
+export const NOME_PARTE: Record<Parte, string> = { sinal: "sinal", restante: "restante", total: "valor total" };
+export const TITULO_PARTE: Record<Parte, string> = { sinal: "Sinal", restante: "Restante", total: "Valor total" };
+export const ehParte = (v: unknown): v is Parte => (PARTES as readonly string[]).includes(String(v));
 
-export function conferirValor(valores: number[], sinal: number, total: number): Conferencia {
+/** Parte que um comprovante novo paga, pela situação da reserva (quando ninguém disse qual é). */
+export function parteAutomatica(status: string, quitaJa: boolean): Parte {
+  if (status === "Sinal pago" || status === "Pago") return "restante";
+  return quitaJa ? "total" : "sinal";
+}
+
+/** Valor esperado de cada parte (restante = total − sinal). */
+export function valorDaParte(parte: Parte, sinal: number, total: number): number {
+  return Math.round((parte === "sinal" ? sinal : parte === "restante" ? total - sinal : total) * 100) / 100;
+}
+
+export type Conferencia = { valor: number | null; confere: Parte | null; texto: string };
+
+/** Confere o valor lido com o valor da parte que o comprovante paga (e avisa se for de outra parte). */
+export function conferirValor(valores: number[], sinal: number, total: number, parte?: Parte): Conferencia {
   const igual = (a: number, b: number) => b > 0 && Math.abs(a - b) < 0.011;
+  if (!valores.length) return { valor: null, confere: null, texto: "Não consegui ler o valor: confira no Bradesco." };
+  if (parte) {
+    const esperado = valorDaParte(parte, sinal, total);
+    for (const v of valores) if (igual(v, esperado)) return { valor: v, confere: parte, texto: `✓ ${brl(v)} confere com o ${NOME_PARTE[parte]}.` };
+    for (const outra of PARTES) {
+      if (outra === parte) continue;
+      const alvo = valorDaParte(outra, sinal, total);
+      for (const v of valores) if (igual(v, alvo)) return { valor: v, confere: outra, texto: `⚠ ${brl(v)} é o valor do ${NOME_PARTE[outra]}, mas o comprovante foi enviado como ${NOME_PARTE[parte]} (${brl(esperado)}). Confira no Bradesco.` };
+    }
+    return { valor: valores[0], confere: null, texto: `⚠ Valor lido ${brl(valores[0])} não bate com o ${NOME_PARTE[parte]} (${brl(esperado)}). Confira no Bradesco.` };
+  }
   for (const v of valores) {
     if (igual(v, total)) return { valor: v, confere: "total", texto: `✓ ${brl(v)} confere com o valor total da reserva.` };
     if (igual(v, sinal)) return { valor: v, confere: "sinal", texto: `✓ ${brl(v)} confere com o sinal.` };
+    if (igual(v, total - sinal)) return { valor: v, confere: "restante", texto: `✓ ${brl(v)} confere com o restante.` };
   }
-  if (!valores.length) return { valor: null, confere: null, texto: "Não consegui ler o valor: confira no Bradesco." };
   const v = valores[0];
-  return { valor: v, confere: null, texto: `⚠ Valor lido ${brl(v)} não bate com o sinal (${brl(sinal)}) nem com o total (${brl(total)}). Confira no Bradesco.` };
+  return { valor: v, confere: null, texto: `⚠ Valor lido ${brl(v)} não bate com o sinal (${brl(sinal)}), o restante (${brl(total - sinal)}) nem o total (${brl(total)}). Confira no Bradesco.` };
 }

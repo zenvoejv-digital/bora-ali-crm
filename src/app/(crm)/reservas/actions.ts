@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirModulo } from "@/lib/sessao";
 import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
 import { anotar, linhasDaReserva, mudarStatus, receberComprovante } from "@/lib/reserva-servidor";
-import { MAX_COMPROVANTE, TIPOS_COMPROVANTE } from "@/lib/comprovante";
+import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE } from "@/lib/comprovante";
 
 /**
  * Muda o status da reserva no CRM (todos os passageiros) e leva para a planilha, que confirma a reserva
@@ -62,19 +62,23 @@ export async function anexarComprovante(_: { ok: boolean; mensagem: string } | n
   if (!vis?.length) return { ok: false, mensagem: "Reserva não encontrada." };
   const admin = createAdminClient();
   if (!admin) return { ok: false, mensagem: "Servidor sem configuração." };
-  const r = await receberComprovante(admin, codigo, new Uint8Array(await arq.arrayBuffer()), arq.type, ext, perfil.nome, "crm");
+  const parteTxt = String(dados.get("parte") ?? "");
+  const r = await receberComprovante(admin, codigo, new Uint8Array(await arq.arrayBuffer()), arq.type, ext, perfil.nome, "crm", ehParte(parteTxt) ? parteTxt : undefined);
   revalidatePath(`/reservas/${codigo}`);
   revalidatePath("/reservas");
   if (!r.ok) return { ok: false, mensagem: "Não foi possível guardar o comprovante." };
-  return { ok: true, mensagem: `Comprovante guardado. Reserva: ${r.status}. O valor é conferido em instantes.` };
+  return { ok: true, mensagem: `Comprovante do ${NOME_PARTE[r.parte]} guardado. Reserva: ${r.status}. O valor é conferido em instantes.` };
 }
 
 /** Gestor conferiu o Pix no Bradesco. */
-export async function marcarPixConferido(codigo: string, conferido: boolean): Promise<void> {
+export async function marcarPixConferido(codigo: string, conferido: boolean, parte: "sinal" | "restante" = "sinal"): Promise<void> {
   const perfil = await exigirModulo("reservas");
   if (perfil.papel === "vendedor" || !CODIGO.test(codigo)) return;
   const { admin, c } = await contratanteDe(codigo);
-  if (c) await anotar(admin, c.id, { _crm_pix_conferido: conferido, _crm_pix_conferido_por: perfil.nome, _crm_pix_conferido_em: new Date().toISOString() });
+  const em = new Date().toISOString();
+  if (c) await anotar(admin, c.id, parte === "restante"
+    ? { _crm_restante_conferido: conferido, _crm_restante_conferido_por: perfil.nome, _crm_restante_conferido_em: em }
+    : { _crm_pix_conferido: conferido, _crm_pix_conferido_por: perfil.nome, _crm_pix_conferido_em: em });
   revalidatePath(`/reservas/${codigo}`);
 }
 

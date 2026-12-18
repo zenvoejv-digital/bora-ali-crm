@@ -4,11 +4,19 @@ import { useActionState, useState, useTransition } from "react";
 import { Copy, Paperclip } from "lucide-react";
 import { anexarComprovante, escolherAutorizacao, marcarAutorizacaoEntregue, marcarPixConferido } from "../actions";
 
-export function AnexarComprovante({ codigo }: { codigo: string }) {
+export function AnexarComprovante({ codigo, sugestao }: { codigo: string; sugestao: "sinal" | "restante" | "total" }) {
   const [estado, enviar, enviando] = useActionState(anexarComprovante, null);
   return (
     <form action={enviar} className="space-y-2">
       <input type="hidden" name="codigo" value={codigo} />
+      <label className="flex items-center gap-2 text-xs text-slate-600">
+        Este comprovante é do
+        <select name="parte" defaultValue={sugestao} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs">
+          <option value="sinal">sinal</option>
+          <option value="restante">restante</option>
+          <option value="total">valor total</option>
+        </select>
+      </label>
       <label className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-3 py-3 text-sm text-slate-600 hover:border-primaria hover:text-primaria">
         <Paperclip className="size-4" aria-hidden />
         <span>{enviando ? "Guardando…" : "Anexar comprovante (foto ou PDF que chegou no WhatsApp)"}</span>
@@ -26,7 +34,7 @@ export function AnexarComprovante({ codigo }: { codigo: string }) {
   );
 }
 
-export function PixConferido({ codigo, conferido, pode }: { codigo: string; conferido: boolean; pode: boolean }) {
+export function PixConferido({ codigo, conferido, pode, parte = "sinal", rotulo = "Pix conferido no Bradesco" }: { codigo: string; conferido: boolean; pode: boolean; parte?: "sinal" | "restante"; rotulo?: string }) {
   const [v, setV] = useState(conferido);
   const [, iniciar] = useTransition();
   return (
@@ -39,10 +47,10 @@ export function PixConferido({ codigo, conferido, pode }: { codigo: string; conf
         onChange={(e) => {
           const novo = e.target.checked;
           setV(novo);
-          iniciar(() => marcarPixConferido(codigo, novo));
+          iniciar(() => marcarPixConferido(codigo, novo, parte));
         }}
       />
-      Pix conferido no Bradesco
+      {rotulo}
     </label>
   );
 }

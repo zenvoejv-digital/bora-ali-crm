@@ -1,5 +1,5 @@
 /** Mensagens de WhatsApp da reserva (mesmo texto da planilha). Puro. */
-import { brl, fmtDataSP, linkContratoSite, NOME_AGENCIA, numeroBr, type LinhaReserva } from "@/lib/contrato";
+import { brl, fmtDataSP, linkContratoSite, linkPagarSite, NOME_AGENCIA, numeroBr, type LinhaReserva } from "@/lib/contrato";
 
 export function telWa(tel: unknown): string {
   let t = String(tel ?? "").replace(/\D/g, "");
@@ -19,17 +19,18 @@ export function mensagemConfirmacao(linhas: LinhaReserva[], k: string): { tel: s
     `Olá, ${primeiro(d.Nome)}! Aqui é da ${NOME_AGENCIA} 💙🧡\n\n` +
     `${pago ? "Recebemos o pagamento total" : "Recebemos o seu sinal"} e a sua *reserva está confirmada!* ✅\n\n` +
     `*Código:* ${c.codigo}\n*Destino:* ${d.Destino}\n*Data:* ${d.Data}\n*Embarque:* ${d.Embarque ?? ""}\n*Passageiros:* ${ativas.map((l) => l.dados.Nome).join(", ")}` +
-    (pago ? "" : `\n\nO restante (${brl(numeroBr(d["Total da reserva"]) - numeroBr(d["Sinal (50%)"]))}) deve ser pago antes do passeio.`) +
+    (pago ? "" : `\n\nO restante (${brl(numeroBr(d["Total da reserva"]) - numeroBr(d["Sinal (50%)"]))}) deve ser pago antes do passeio.${k ? ` Você pode pagar pelo Pix e enviar o comprovante pelo site: ${linkPagarSite(c.codigo, k)}` : ""}`) +
     "\nO horário de embarque chega por aqui antes da viagem. Qualquer dúvida, é só chamar!";
   const assinado = !!d._crm_contrato_em || /Assinado/.test(String(d.Contrato ?? ""));
   if (!assinado && k) texto += `\n\n📝 *Contrato da viagem:* para concluir, leia e assine o contrato pelo link abaixo (leva 1 minuto, dá para assinar com o dedo):\n${linkContratoSite(c.codigo, k)}`;
   return { tel: telWa(d.Telefone), texto };
 }
 
-export function mensagemCobrarRestante(c: LinhaReserva, quitarAte: Date | null): string {
+export function mensagemCobrarRestante(c: LinhaReserva, quitarAte: Date | null, k = ""): string {
   const d = c.dados;
   const resta = numeroBr(d["Total da reserva"]) - numeroBr(d["Sinal (50%)"]);
-  return `Olá, ${primeiro(d.Nome)}! Aqui é da ${NOME_AGENCIA}. Passando para lembrar do restante da sua reserva ${c.codigo} (${d.Destino}, ${d.Data}): ${brl(resta)}${quitarAte ? `, até ${fmtDataSP(quitarAte)}` : ""}. Assim que pagar, é só mandar o comprovante por aqui. 😊`;
+  return `Olá, ${primeiro(d.Nome)}! Aqui é da ${NOME_AGENCIA}. Passando para lembrar do restante da sua reserva ${c.codigo} (${d.Destino}, ${d.Data}): ${brl(resta)}${quitarAte ? `, até ${fmtDataSP(quitarAte)}` : ""}.` +
+    (k ? `\n\nPague pelo Pix e envie o comprovante direto no site (a reserva fica quitada na hora): ${linkPagarSite(c.codigo, k)}` : " Assim que pagar, é só mandar o comprovante por aqui.") + " 😊";
 }
 
 export function mensagemAutorizacao(nomeMenor: string, quemAssina: string, link: string): string {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TITULO_PARTE, valorDaParte, type Parte } from "@/lib/comprovante";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Baby, ExternalLink, FileSignature, MessageCircle, Printer, Receipt } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
@@ -80,9 +81,10 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 <p className="text-xs text-slate-500">Situação</p>
                 {gestao ? <StatusReservaSelect codigo={codigo} status={status} cor={COR[status] ?? "bg-slate-100 text-slate-700"} /> : <span className={`selo ${COR[status] ?? ""}`}>{status}</span>}
               </div>
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-5">
                 <div><dt className="text-xs text-slate-500">Total</dt><dd className="font-semibold">{brl(total)}</dd></div>
                 <div><dt className="text-xs text-slate-500">Sinal</dt><dd className="font-semibold">{brl(sinal)}</dd></div>
+                {status === "Sinal pago" ? <div><dt className="text-xs text-slate-500">Falta pagar</dt><dd className="font-semibold text-amber-700">{brl(total - sinal)}</dd></div> : null}
                 <div><dt className="text-xs text-slate-500">Pagamento</dt><dd>{String(d.Pagamento ?? "—")}{Number(String(d.Parcelas ?? "").replace(/\D/g, "")) > 1 ? ` em ${String(d.Parcelas).replace(/\D/g, "")}x` : ""}{String(d["Pagar agora"] ?? "").startsWith("Valor total") ? " · quitar já" : ""}</dd></div>
                 <div>
                   <dt className="text-xs text-slate-500">{status === "Aguardando sinal" ? "Prazo do sinal" : "Quitar até"}</dt>
@@ -98,7 +100,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 </a>
               ) : null}
               {status === "Sinal pago" && tel ? (
-                <a href={linkWa(tel, mensagemCobrarRestante(c, quitar))} target="_blank" rel="noopener noreferrer" className="botao-secundario">
+                <a href={linkWa(tel, mensagemCobrarRestante(c, quitar, k))} target="_blank" rel="noopener noreferrer" className="botao-secundario">
                   Lembrar do restante
                 </a>
               ) : null}
@@ -161,32 +163,56 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
 
         <aside className="space-y-6">
           <section className="cartao p-5" aria-label="Comprovantes">
-            <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Receipt className="size-4" aria-hidden /> Comprovantes do Pix</h2>
-            {comprovantes.length || comprovanteDaPlanilha ? (
-              <ul className="mb-3 space-y-2 text-sm">
-                {comprovantes.map((x, i) => (
-                  <li key={x.caminho} className="rounded-lg bg-slate-50 px-3 py-2">
-                    <a href={`/documento/comprovante?${q(`&i=${i}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primaria hover:underline">
-                      Abrir comprovante <ExternalLink className="size-3" aria-hidden />
-                    </a>
-                    <p className="text-xs text-slate-500">{fmtDataHoraSP(new Date(x.em))} · {x.por}</p>
-                    <p className={`text-xs ${x.leitura.startsWith("✓") ? "text-emerald-700" : x.leitura.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{x.leitura}</p>
-                  </li>
-                ))}
-                {comprovanteDaPlanilha ? (
-                  <li className="rounded-lg bg-slate-50 px-3 py-2">
-                    <a href={comprovanteDaPlanilha} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primaria hover:underline">Comprovante (pasta do Drive) <ExternalLink className="size-3" aria-hidden /></a>
-                    {String(d._comprovante_leitura ?? "") ? <p className="text-xs text-slate-500">{String(d._comprovante_leitura)}</p> : null}
-                  </li>
-                ) : null}
-              </ul>
-            ) : (
-              <p className="mb-3 text-sm text-slate-500">Nenhum comprovante ainda.</p>
-            )}
-            <AnexarComprovante codigo={codigo} />
-            {comprovantes.length || comprovanteDaPlanilha ? (
-              <div className="mt-3"><PixConferido codigo={codigo} conferido={d._crm_pix_conferido === true || d["Pix conferido"] === true || String(d["Pix conferido"]).toUpperCase() === "TRUE"} pode={gestao} /></div>
-            ) : null}
+            <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Receipt className="size-4" aria-hidden /> Comprovantes</h2>
+            {(() => {
+              const quitaJa = String(d["Pagar agora"] ?? "").startsWith("Valor total");
+              // comprovante antigo (sem parte): o 1º é do sinal (ou do total, se quitou já); os seguintes, do restante
+              const comParte = comprovantes.map((x, i) => ({ x, i, parte: (x.parte ?? (i === 0 ? (quitaJa ? "total" : "sinal") : "restante")) as Parte }));
+              const grupos: { parte: Parte; itens: typeof comParte }[] = (["sinal", "total", "restante"] as Parte[])
+                .map((parte) => ({ parte, itens: comParte.filter((y) => y.parte === parte) }))
+                .filter((g) => g.itens.length || (g.parte === "sinal" && !quitaJa) || (g.parte === "total" && quitaJa) || (g.parte === "restante" && !quitaJa && status !== "Aguardando sinal" && status !== "Prazo vencido"));
+              const restanteConferido = d._crm_restante_conferido === true;
+              const sinalConferido = d._crm_pix_conferido === true || d["Pix conferido"] === true || String(d["Pix conferido"]).toUpperCase() === "TRUE";
+              return (
+                <div className="mb-3 space-y-4">
+                  {grupos.map((g) => (
+                    <div key={g.parte} className="rounded-xl border border-slate-200 p-3">
+                      <div className="mb-2 flex items-baseline justify-between gap-2">
+                        <h3 className="text-sm font-semibold text-slate-800">{TITULO_PARTE[g.parte]}</h3>
+                        <span className="text-xs font-semibold text-slate-500">{brl(valorDaParte(g.parte, sinal, total))}{g.parte === "restante" && quitar && status === "Sinal pago" ? ` · até ${fmtDataSP(quitar)}` : ""}</span>
+                      </div>
+                      {g.itens.length ? (
+                        <ul className="space-y-2 text-sm">
+                          {g.itens.map(({ x, i }) => (
+                            <li key={x.caminho} className="rounded-lg bg-slate-50 px-3 py-2">
+                              <a href={`/documento/comprovante?${q(`&i=${i}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primaria hover:underline">
+                                Abrir comprovante <ExternalLink className="size-3" aria-hidden />
+                              </a>
+                              <p className="text-xs text-slate-500">{fmtDataHoraSP(new Date(x.em))} · {x.por}</p>
+                              <p className={`text-xs ${x.leitura.startsWith("✓") ? "text-emerald-700" : x.leitura.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{x.leitura}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-slate-500">{g.parte === "restante" ? (status === "Pago" ? "Quitado sem comprovante do restante no CRM." : "Ainda não pago. O cliente pode pagar e anexar pelo site (link no \"Lembrar do restante\").") : "Nenhum comprovante ainda."}</p>
+                      )}
+                      {g.itens.length ? (
+                        <div className="mt-2">
+                          <PixConferido codigo={codigo} conferido={g.parte === "restante" ? restanteConferido : sinalConferido} pode={gestao} parte={g.parte === "restante" ? "restante" : "sinal"} rotulo={`${TITULO_PARTE[g.parte]} conferido no Bradesco`} />
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                  {comprovanteDaPlanilha ? (
+                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                      <a href={comprovanteDaPlanilha} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primaria hover:underline">Comprovante (pasta do Drive) <ExternalLink className="size-3" aria-hidden /></a>
+                      {String(d._comprovante_leitura ?? "") ? <p className="text-xs text-slate-500">{String(d._comprovante_leitura)}</p> : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })()}
+            <AnexarComprovante codigo={codigo} sugestao={status === "Sinal pago" || status === "Pago" ? "restante" : String(d["Pagar agora"] ?? "").startsWith("Valor total") ? "total" : "sinal"} />
           </section>
 
           <section className="cartao p-5" aria-label="Contrato">
