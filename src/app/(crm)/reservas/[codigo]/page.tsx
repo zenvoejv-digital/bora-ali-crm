@@ -217,6 +217,17 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
             <AnexarComprovante codigo={codigo} sugestao={status === "Sinal pago" || status === "Pago" ? "restante" : String(d["Pagar agora"] ?? "").startsWith("Valor total") ? "total" : "sinal"} />
           </section>
 
+          <section className="cartao p-5" aria-label="Sobre a viagem">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Sobre a viagem</h2>
+              {viagem ? <Link href={`/pacotes/${encodeURIComponent(viagem.id)}`} className="text-xs font-medium text-primaria hover:underline">{gestao ? "Editar" : "Ver viagem"}</Link> : null}
+            </div>
+            {viagem?.descricao ? <p className="whitespace-pre-line text-sm text-slate-700">{viagem.descricao}</p> : <p className="text-sm text-slate-500">{viagem ? "Ainda sem texto. " + (gestao ? "Toque em Editar para escrever (aparece no site)." : "") : "Viagem não encontrada na agenda."}</p>}
+            {viagem?.horario_saida || viagem?.horario_retorno ? (
+              <p className="mt-2 text-xs text-slate-500">{[viagem.horario_saida ? `Saída: ${viagem.horario_saida}` : "", viagem.horario_retorno ? `Retorno: ${viagem.horario_retorno}` : ""].filter(Boolean).join(" · ")}</p>
+            ) : null}
+          </section>
+
           <section className="cartao p-5" aria-label="Contrato">
             <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-slate-900"><FileSignature className="size-4" aria-hidden /> Contrato</h2>
             {contratoEm ? (
