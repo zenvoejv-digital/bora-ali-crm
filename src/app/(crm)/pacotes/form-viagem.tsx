@@ -207,7 +207,7 @@ export function FormViagem({ viagem }: { viagem?: ViagemAgenda }) {
           <input name="horario_retorno" maxLength={120} className="campo" defaultValue={viagem?.horario_retorno ?? ""} />
         </Campo>
         <div className="sm:col-span-2">
-          <Campo rotulo="Pontos de embarque só desta viagem" dica='Um por linha, com o horário se quiser. Ex.: "Salto · Rodoviária · 05:30". Vazio = os pontos de sempre.'>
+          <Campo rotulo="Pontos de embarque só desta viagem" dica='Um por linha: cidade · ponto · rua (opcional) · horário (opcional). Ex.: "Salto · Rodoviária · Av. Getúlio Vargas, 200 · 05:30". No site, o destaque fica no local; rua e horário aparecem menores. Vazio = os pontos de sempre.'>
             <textarea name="embarques" rows={4} className="campo" defaultValue={(viagem?.embarques ?? []).join("\n")} />
           </Campo>
         </div>
