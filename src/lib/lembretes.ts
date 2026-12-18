@@ -10,9 +10,21 @@ export type Lembrete = {
   meu: boolean;
 };
 
+/** Reserva com sinal pago perto do prazo de quitar (avisa a gestão a partir de 5 dias). */
+export type Quitacao = { codigo: string; nome: string; destino: string; data: string; restante: number; dias: number; quitarAte: string | null };
+export const DIAS_AVISO_QUITAR = 5;
+
+export function textoQuitacao(q: Pick<Quitacao, "dias">): string {
+  if (q.dias < 0) return `prazo vencido há ${-q.dias} dia${q.dias === -1 ? "" : "s"}`;
+  if (q.dias === 0) return "vence hoje";
+  return `falta${q.dias === 1 ? "" : "m"} ${q.dias} dia${q.dias === 1 ? "" : "s"} para quitar`;
+}
+
 export type ResumoLembretes = {
   vencidos: Lembrete[];
   hoje: Lembrete[];
+  /** Restantes a receber que vencem em até 5 dias (só para admin/gestor). */
+  quitacoes?: Quitacao[];
   /** Quantos vencidos/de hoje vieram de um atendimento (retorno marcado). */
   retornos: number;
   geradoEm: string;

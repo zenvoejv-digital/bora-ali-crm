@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/web-push";
-import { montarAvisos, type ItemVencido, type Pessoa } from "@/lib/push-lembretes";
+import { montarAvisos, montarAvisosQuitacao, type ItemVencido, type Pessoa } from "@/lib/push-lembretes";
+import { quitacoesProximas } from "@/lib/lembretes-servidor";
 
 /** Compara sem vazar pelo tempo de resposta. */
 function iguais(a: string, b: string) {
@@ -62,6 +63,9 @@ export async function POST(request: Request) {
     new Set((enviadosR.data ?? []).map((e) => `${e.user_id}|${e.chave}`)),
     agora,
   ).slice(0, 100);
+  const comAparelho = new Set(inscricoes.map((i) => i.user_id as string));
+  const jaEnviados = new Set((enviadosR.data ?? []).map((e) => `${e.user_id}|${e.chave}`));
+  avisos.push(...montarAvisosQuitacao(await quitacoesProximas(admin, agora), pessoas.map((p) => ({ userId: p.user_id, papel: p.papel })), comAparelho, jaEnviados, agora).slice(0, 100));
 
   let enviados = 0;
   const expiradas: number[] = [];

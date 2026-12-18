@@ -67,3 +67,34 @@ export function montarAvisos(
   }
   return avisos;
 }
+
+/** Restantes que vencem em até 5 dias: um aviso por reserva por dia (a partir das 8h) para admin/gestor. */
+export function montarAvisosQuitacao(
+  quitacoes: { codigo: string; nome: string; destino: string; restante: number; dias: number }[],
+  pessoas: Pessoa[],
+  comAparelho: Set<string>,
+  jaEnviados: Set<string>,
+  agora: Date,
+): Aviso[] {
+  const { dia, hora } = agoraSP(agora);
+  if (hora < 8) return [];
+  const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const out: Aviso[] = [];
+  for (const u of pessoas.filter((p) => p.papel !== "vendedor").map((p) => p.userId)) {
+    if (!comAparelho.has(u)) continue;
+    for (const q of quitacoes) {
+      const chave = `q:${q.codigo}:${dia}`;
+      if (jaEnviados.has(`${u}|${chave}`)) continue;
+      const quando = q.dias < 0 ? `prazo vencido há ${-q.dias} dia(s)` : q.dias === 0 ? "vence hoje" : `faltam ${q.dias} dia${q.dias === 1 ? "" : "s"}`;
+      out.push({
+        userId: u,
+        chave,
+        titulo: `💰 Restante a receber: ${quando}`,
+        texto: `${q.nome} · ${q.destino} · falta ${brl(q.restante)}`,
+        url: `/reservas/${q.codigo}`,
+        tag: `quitar-${q.codigo}`,
+      });
+    }
+  }
+  return out;
+}

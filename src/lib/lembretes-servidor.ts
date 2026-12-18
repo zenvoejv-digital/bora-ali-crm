@@ -1,7 +1,23 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { classificar, type Lembrete, type ResumoLembretes } from "@/lib/lembretes";
+import { classificar, DIAS_AVISO_QUITAR, type Lembrete, type Quitacao, type ResumoLembretes } from "@/lib/lembretes";
+import { prazoDeQuitar } from "@/lib/reservas";
+
+type ClienteSupa = Awaited<ReturnType<typeof createClient>>;
+type LeitorReservas = Pick<ClienteSupa, "from">;
+
+/** Reservas com sinal pago cujo prazo de quitar vence em até 5 dias (ou já venceu). */
+export async function quitacoesProximas(db: LeitorReservas, agora = new Date()): Promise<Quitacao[]> {
+  const { data } = await db.from("reservas").select("codigo, nome, destino, data_viagem, total_reserva, status, dados").eq("ordem", 1).eq("status", "Sinal pago").limit(500);
+  const out: Quitacao[] = [];
+  for (const r of (data ?? []) as { codigo: string; nome: string | null; destino: string | null; data_viagem: string | null; total_reserva: number | null; status: string; dados: Record<string, string> | null }[]) {
+    const p = prazoDeQuitar(r.status, r.dados ?? {}, Number(r.total_reserva ?? 0), agora);
+    if (p.diasParaQuitar === null || p.diasParaQuitar > DIAS_AVISO_QUITAR || p.restante <= 0) continue;
+    out.push({ codigo: r.codigo, nome: r.nome ?? "", destino: r.destino ?? "", data: r.data_viagem ?? "", restante: p.restante, dias: p.diasParaQuitar, quitarAte: p.quitarAteData });
+  }
+  return out.sort((a, b) => a.dias - b.dias);
+}
 
 /**
  * Lembretes abertos até o fim de hoje. O RLS já filtra: vendedor vê os dele,
@@ -36,5 +52,9 @@ export async function carregarLembretes(userId: string): Promise<ResumoLembretes
     responsavel: l.responsavel?.nome ?? null,
     meu: l.responsavel_id === userId,
   }));
-  return classificar(itens, agora);
+  const resumo = classificar(itens, agora);
+  // gestão (admin/gestor) também é avisada dos restantes a receber que vencem em até 5 dias
+  const { data: eu } = await supabase.from("crm_usuarios").select("papel").eq("user_id", userId).maybeSingle();
+  if (eu && eu.papel !== "vendedor") resumo.quitacoes = await quitacoesProximas(supabase, agora);
+  return resumo;
 }

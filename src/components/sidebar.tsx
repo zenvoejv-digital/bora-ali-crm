@@ -34,10 +34,12 @@ function iniciais(nome: string) {
     .join("");
 }
 
-/** Números vermelhos/azuis nas abas Agenda e Atendimentos. */
+/** Números vermelhos/azuis nas abas Agenda, Atendimentos e Reservas. */
 function contagem(r: ResumoLembretes, id: ModuloId): { vencidos: number; hoje: number } | null {
   if (id === "agenda") return { vencidos: r.vencidos.length, hoje: r.hoje.length };
   if (id === "atendimentos") return { vencidos: r.vencidos.filter((l) => l.atendimentoId).length, hoje: r.hoje.filter((l) => l.atendimentoId).length };
+  // restantes a receber que vencem em até 5 dias (vermelho quando vence hoje/amanhã ou já venceu)
+  if (id === "reservas" && r.quitacoes?.length) return { vencidos: r.quitacoes.filter((q) => q.dias <= 1).length, hoje: r.quitacoes.filter((q) => q.dias > 1).length };
   return null;
 }
 
