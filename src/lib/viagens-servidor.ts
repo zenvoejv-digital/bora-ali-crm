@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { contarOcupadas, type ViagemAgenda } from "@/lib/viagens";
 
 const CAMPOS =
-  "id, data_ida, data_volta, data_texto, dia, destino, categoria, valor, obs, selo, mes, cena, vagas, ativo, local, embarques, criancas_isenta_ate, criancas_faixas, criancas_aviso, fotos, descricao, inclusos, nao_inclusos, grupo_minimo, horario_saida, horario_retorno";
+  "id, data_ida, data_volta, data_texto, dia, destino, categoria, valor, obs, selo, mes, cena, vagas, ativo, local, embarques, criancas_isenta_ate, criancas_faixas, criancas_aviso, fotos, descricao, inclusos, nao_inclusos, grupo_minimo, horario_saida, horario_retorno, curiosidades";
 
 /** Para as telas do CRM (RLS: equipe logada). */
 export async function listarViagensAgenda(): Promise<ViagemAgenda[]> {

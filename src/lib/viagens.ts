@@ -44,6 +44,7 @@ export type ViagemAgenda = {
   grupo_minimo: number | null;
   horario_saida: string | null;
   horario_retorno: string | null;
+  curiosidades: string | null;
 };
 
 /** O que o site recebe (igual ao que a planilha mandava). */
@@ -68,6 +69,7 @@ export type ViagemSite = {
   grupoMinimo?: number;
   horarioSaida?: string;
   horarioRetorno?: string;
+  curiosidades?: string;
   /** datas completas (AAAA-MM-DD), para o site escrever ida e volta */
   dataIda?: string;
   dataVolta?: string;
@@ -137,6 +139,7 @@ export function paraSite(v: ViagemAgenda): ViagemSite {
   if (v.grupo_minimo) o.grupoMinimo = v.grupo_minimo;
   if (v.horario_saida) o.horarioSaida = v.horario_saida;
   if (v.horario_retorno) o.horarioRetorno = v.horario_retorno;
+  if (v.curiosidades) o.curiosidades = v.curiosidades;
   o.dataIda = v.data_ida;
   if (v.data_volta && v.data_volta !== v.data_ida) o.dataVolta = v.data_volta;
   const faixas = Array.isArray(v.criancas_faixas) ? v.criancas_faixas : [];
@@ -246,6 +249,7 @@ export function deViagemDaPlanilha(v: ViagemSite & { criancas?: { isentaAte: num
     grupo_minimo: null,
     horario_saida: null,
     horario_retorno: null,
+    curiosidades: null,
   };
 }
 

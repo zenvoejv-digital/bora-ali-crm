@@ -55,6 +55,7 @@ const viagemSchema = z
     grupo_minimo: inteiro(1, 500),
     horario_saida: texto(120),
     horario_retorno: texto(120),
+    curiosidades: texto(2000),
     ativo: z.string().optional().transform((v) => v === "on"),
   })
   .refine((v) => !v.data_volta || v.data_volta >= v.data_ida, { message: "A volta não pode ser antes da ida.", path: ["data_volta"] });
