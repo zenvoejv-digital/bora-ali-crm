@@ -185,10 +185,10 @@ export function FormViagem({ viagem }: { viagem?: ViagemAgenda }) {
           </div>
           {erroFoto ? <p className="mt-2 text-xs text-red-700">{erroFoto}</p> : null}
         </div>
-        <Campo rotulo="Curiosidades (site)" dica='Aparece no site em "Curiosidades": nos detalhes da viagem e ao passar o mouse no card. Fatos do destino, dicas, o que tem para fazer.'>
+        <Campo rotulo="Curiosidades (site)" dica='Fatos interessantes do destino. Aparece em "Curiosidades" nos detalhes da viagem e ao passar o mouse no card.'>
           <textarea name="curiosidades" rows={4} maxLength={2000} className="campo" defaultValue={viagem?.curiosidades ?? ""} placeholder="Ex.: a balsa leva 15 minutos; a praia do Curral tem água calma, boa para crianças." />
         </Campo>
-        <Campo rotulo="Descrição (reserva)" dica='Aparece na tela de reserva. Se "Curiosidades" estiver vazio, este texto aparece no lugar das curiosidades.'>
+        <Campo rotulo="Sobre a viagem (site e reserva)" dica="Como é o passeio, roteiro e dicas. Aparece nos detalhes da viagem e na tela de reserva do site.">
           <textarea name="descricao" rows={5} maxLength={4000} className="campo" defaultValue={viagem?.descricao ?? ""} />
         </Campo>
         <Campo rotulo="Animação do card (quando não há foto)">
