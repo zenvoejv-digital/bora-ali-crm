@@ -2,6 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { menoresDaReserva, type Menor } from "@/lib/menores";
+import { numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
 
 /** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
 export type LinhaReserva = {
@@ -44,6 +45,11 @@ export type Reserva = {
   parcelas: number;
   /** "Pago", "Sinal pago", "Parcelado 6x"… (como o cliente pagou, para a lista) */
   rotuloPagamento: string;
+  /** quanto falta pagar (sinal pago) e o prazo para quitar */
+  restante: number;
+  quitarAteData: string | null;
+  /** dias corridos até o prazo de quitar (negativo = vencido); null quando não se aplica */
+  diasParaQuitar: number | null;
   /** link do último comprovante (Drive) e o resultado da leitura automática */
   comprovanteUrl: string;
   comprovanteLeitura: string;
@@ -95,6 +101,25 @@ export function rotuloPagamento(status: string, pagamento: string, parcelas: num
   if (/cr[eé]dito/i.test(pagamento) && parcelas > 1) return `${status === "Pago" ? "Parcelado" : "Sinal parcelado"} ${parcelas}x no cartão`;
   if (/cr[eé]dito|d[eé]bito/i.test(pagamento)) return `${status} no cartão`;
   return `${status}${/pix/i.test(pagamento) || !pagamento ? " no Pix" : ""}`;
+}
+
+const diaSP = (dt: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(dt);
+/** Restante e dias que faltam para quitar (só para reservas com sinal pago). */
+export function prazoDeQuitar(status: string, d: Record<string, string>, totalLinha: number, hoje = new Date()) {
+  const total = numeroBr(d["Total da reserva"]) || totalLinha;
+  const sinal = numeroBr(d["Sinal (50%)"]);
+  if (status !== "Sinal pago") return { restante: 0, quitarAteData: null, diasParaQuitar: null };
+  const lim = quitarAteDe(d);
+  const dias = lim ? Math.round((Date.parse(`${diaSP(lim)}T12:00:00Z`) - Date.parse(`${diaSP(hoje)}T12:00:00Z`)) / 86400000) : null;
+  return { restante: Math.round((total - sinal) * 100) / 100, quitarAteData: lim ? lim.toISOString() : null, diasParaQuitar: dias };
+}
+
+/** Texto e cor do prazo para quitar. */
+export function textoPrazoQuitar(dias: number | null): { texto: string; cor: string } {
+  if (dias === null) return { texto: "prazo para quitar não definido", cor: "text-slate-500" };
+  if (dias < 0) return { texto: `prazo vencido há ${-dias} dia${dias === -1 ? "" : "s"}`, cor: "text-red-700" };
+  if (dias === 0) return { texto: "vence hoje", cor: "text-red-700" };
+  return { texto: `falta${dias === 1 ? "" : "m"} ${dias} dia${dias === 1 ? "" : "s"}`, cor: dias <= 3 ? "text-red-700" : dias <= 7 ? "text-amber-700" : "text-emerald-700" };
 }
 
 /** só aceita links do Google Drive/Docs (vêm da planilha) */
@@ -151,6 +176,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       leituraTom: /✓/.test(texto(d, "_comprovante_leitura")) ? "ok" : texto(d, "_comprovante_leitura") ? "alerta" : "",
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
       menores: menoresDaReserva(g),
+      ...prazoDeQuitar(c.status ?? "", d, Number(c.total_reserva ?? 0)),
     });
   }
   return lista.sort((a, b) => (b.recebidoEm ?? "").localeCompare(a.recebidoEm ?? ""));

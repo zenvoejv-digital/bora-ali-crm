@@ -12,6 +12,7 @@ import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, q
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
 import { linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { StatusReservaSelect } from "../status-reserva";
+import { prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
 import { AnexarComprovante, AutorizacaoEntregue, CopiarLink, EscolhaAutorizacao, PixConferido } from "./partes";
 
 export const metadata: Metadata = { title: "Reserva" };
@@ -89,6 +90,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 <div>
                   <dt className="text-xs text-slate-500">{status === "Aguardando sinal" ? "Prazo do sinal" : "Quitar até"}</dt>
                   <dd>{status === "Aguardando sinal" ? (prazoSinal ? fmtDataHoraSP(prazoSinal) : "—") : status === "Pago" ? "Quitado" : quitar ? fmtDataSP(quitar) : "—"}</dd>
+                  {status === "Sinal pago" ? (() => { const pz = textoPrazoQuitar(prazoDeQuitar(status, d as Record<string, string>, total).diasParaQuitar); return <dd className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}</dd>; })() : null}
                 </div>
               </dl>
             </div>

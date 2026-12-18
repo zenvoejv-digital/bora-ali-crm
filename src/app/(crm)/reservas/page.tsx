@@ -7,7 +7,7 @@ import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
-import { agruparViagens, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA } from "@/lib/reservas";
+import { agruparViagens, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA, textoPrazoQuitar } from "@/lib/reservas";
 import { formatarData, formatarMoeda } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
@@ -31,6 +31,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   );
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
   const alertas = ativas.filter((r) => r.leituraTom === "alerta");
+  const aQuitar = todas.filter((r) => r.status === "Sinal pago" && r.restante > 0).sort((a, b) => (a.diasParaQuitar ?? 9999) - (b.diasParaQuitar ?? 9999));
   const menoresAtivos = ativas.flatMap((r) => r.menores);
   const menoresPendentes = menoresAtivos.filter((m) => m.situacao === "pendente").length;
   const menoresAEntregar = menoresAtivos.filter((m) => m.situacao === "pronta" && !m.entregue).length;
@@ -56,11 +57,16 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         }
       />
 
-      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Resumo">
+      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6" aria-label="Resumo">
         {[
           { t: "Reservas ativas", v: ativas.length, n: `${todas.length} no total` },
           { t: "Passageiros", v: ativas.reduce((s, r) => s + r.passageiros.length, 0), n: "sem canceladas/vencidas" },
           { t: "Aguardando sinal", v: todas.filter((r) => r.status === "Aguardando sinal").length, n: "precisam pagar para garantir a vaga" },
+          {
+            t: "Falta quitar",
+            v: aQuitar.length,
+            n: aQuitar.length ? `${formatarMoeda(aQuitar.reduce((s, r) => s + r.restante, 0))} a receber · ${aQuitar.filter((r) => r.diasParaQuitar !== null && r.diasParaQuitar <= 7).length} em até 7 dias` : "nenhum restante pendente",
+          },
           { t: "Comprovante com alerta", v: alertas.length, n: alertas.length ? alertas.map((r) => primeiroNome(r.contratante.nome)).join(", ") : "todos os valores lidos conferem" },
           {
             t: "Menores de idade",
@@ -77,6 +83,29 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
           </div>
         ))}
       </section>
+
+      {aQuitar.length ? (
+        <section className="cartao mb-6 p-5" aria-labelledby="t-quitar">
+          <h2 id="t-quitar" className="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-500">Prazo para terminar de pagar</h2>
+          <p className="mb-3 text-xs text-slate-400">Reservas com o sinal pago, da que vence primeiro. Quem não quitar até a data é cancelado sozinho.</p>
+          <ul className="divide-y divide-slate-100">
+            {aQuitar.map((r) => {
+              const pz = textoPrazoQuitar(r.diasParaQuitar);
+              return (
+                <li key={r.codigo} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
+                  <Link href={`/reservas/${r.codigo}`} className="min-w-0 font-medium text-slate-900 hover:text-primaria hover:underline">
+                    {r.contratante.nome} <span className="font-normal text-slate-500">· {r.destino} {r.dataViagem}</span>
+                  </Link>
+                  <span className="flex items-center gap-3">
+                    <span className="font-semibold text-slate-800">{formatarMoeda(r.restante)}</span>
+                    <span className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}{r.quitarAteData ? ` · até ${formatarData(r.quitarAteData)}` : ""}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Próximas viagens</h2>
       <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -192,8 +221,12 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <td className="px-5 py-3">
                       <p className="text-slate-800">{formatarMoeda(r.total)}</p>
                       <p className="text-xs text-slate-500">
-                        {[c.pagamento, r.status === "Aguardando sinal" || SEM_VAGA.includes(r.status) ? null : /Valor total/.test(r.pagarAgora) ? "vai pagar tudo" : r.quitarAte && !/Quitado/i.test(r.quitarAte) ? `quitar até ${r.quitarAte}` : r.quitarAte].filter(Boolean).join(" · ")}
+                        {[c.pagamento, r.status === "Aguardando sinal" || SEM_VAGA.includes(r.status) || r.status === "Sinal pago" ? null : /Valor total/.test(r.pagarAgora) ? "vai pagar tudo" : r.quitarAte].filter(Boolean).join(" · ")}
                       </p>
+                      {r.status === "Sinal pago" && r.restante > 0 ? (() => {
+                        const pz = textoPrazoQuitar(r.diasParaQuitar);
+                        return <p className={`mt-0.5 text-xs font-semibold ${pz.cor}`}>Falta {formatarMoeda(r.restante)} · {pz.texto}{r.quitarAteData ? ` (até ${formatarData(r.quitarAteData)})` : ""}</p>;
+                      })() : null}
                     </td>
                     <td className="max-w-xs px-5 py-3">
                       {r.oQueFazer ? (
