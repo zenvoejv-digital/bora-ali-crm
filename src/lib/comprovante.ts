@@ -66,3 +66,14 @@ export function conferirValor(valores: number[], sinal: number, total: number, p
   const v = valores[0];
   return { valor: v, confere: null, texto: `⚠ Valor lido ${brl(v)} não bate com o sinal (${brl(sinal)}), o restante (${brl(total - sinal)}) nem o total (${brl(total)}). Confira no Bradesco.` };
 }
+
+/**
+ * Pelo valor lido, de qual pagamento é o comprovante: total, sinal (se o sinal ainda não foi pago)
+ * ou restante (se o sinal já foi pago). Sem bater com nada, null: o gestor decide.
+ */
+export function partePeloValor(valores: number[], sinal: number, total: number, sinalPago: boolean): Parte | null {
+  const igual = (a: number, b: number) => b > 0 && Math.abs(a - b) < 0.011;
+  if (valores.some((v) => igual(v, total))) return "total";
+  const parte: Parte = sinalPago ? "restante" : "sinal";
+  return valores.some((v) => igual(v, valorDaParte(parte, sinal, total))) ? parte : null;
+}

@@ -14,6 +14,7 @@ import { formatarData, formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { AcoesPagamento } from "../../reservas/acoes-pagamento";
+import { linkEnviarContrato } from "@/lib/mensagens-reserva";
 import { adicionarViagemAntiga, apagarViagemAntiga, editarCliente, registrarAtendimento } from "../actions";
 import { concluirItem } from "../../agenda/actions";
 import { JuntarCom } from "./juntar-com";
@@ -186,8 +187,8 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     {r.contratoUrl ? <a href={r.contratoUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primaria hover:underline">Contrato</a> : null}
                     <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                   </div>
-                  {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(r.status) ? (
-                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} /></div>
+                  {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(r.status) || linkEnviarContrato(r.status, r.passageiros) ? (
+                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} /></div>
                   ) : null}
                   {r.menores.length ? (
                     <div className="w-full pt-1">

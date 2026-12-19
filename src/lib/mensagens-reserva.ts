@@ -36,3 +36,16 @@ export function mensagemCobrarRestante(c: LinhaReserva, quitarAte: Date | null, 
 export function mensagemAutorizacao(nomeMenor: string, quemAssina: string, link: string): string {
   return `Olá, ${primeiro(quemAssina)}! Aqui é da ${NOME_AGENCIA}. Segue a autorização de viagem de ${nomeMenor}: imprima, assine${/firma/.test(link) ? " com firma reconhecida" : ""} e entregue no embarque, junto com um documento com foto do(a) menor.\n${link}`;
 }
+
+/** Link do WhatsApp com a confirmação e o contrato para assinar (só depois do pagamento e se ainda não assinou). */
+export function linkEnviarContrato(status: string, linhas: LinhaReserva[]): string {
+  if (status !== "Sinal pago" && status !== "Pago") return "";
+  const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
+  if (!c) return "";
+  const d = c.dados as Record<string, unknown>;
+  if (d._crm_contrato_em || /Assinado/.test(String(d.Contrato ?? ""))) return "";
+  const k = String(d._crm_k ?? "");
+  if (!k) return "";
+  const m = mensagemConfirmacao(linhas, k);
+  return m?.tel ? linkWa(m.tel, m.texto) : "";
+}

@@ -12,6 +12,7 @@ import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, q
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
 import { linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { StatusReservaSelect } from "../status-reserva";
+import { AcoesPagamento } from "../acoes-pagamento";
 import { prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
 import { AnexarComprovante, AutorizacaoEntregue, CopiarLink, EscolhaAutorizacao, PixConferido } from "./partes";
 
@@ -94,6 +95,15 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 </div>
               </dl>
             </div>
+            {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(status) ? (
+              <AcoesPagamento
+                codigo={codigo}
+                status={status}
+                podeMudar={gestao}
+                decidir={d._crm_decidir === "gestor" ? "gestor" : ""}
+                decidirTexto={String(d._crm_decidir_texto ?? "")}
+              />
+            ) : null}
             {String(d["Observações"] ?? "") ? <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{String(d["Observações"])}</p> : null}
             <div className="mt-4 flex flex-wrap gap-2">
               {conf?.tel ? (

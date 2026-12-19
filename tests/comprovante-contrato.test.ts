@@ -82,3 +82,14 @@ describe("repetidos", () => {
     expect(g.map((x) => x.map((p) => p.codigo))).toEqual([["A", "B"], ["C", "D"]]);
   });
 });
+
+import { partePeloValor } from "@/lib/comprovante";
+describe("parte pelo valor lido", () => {
+  it("total, sinal e restante", () => {
+    expect(partePeloValor([230], 115, 230, false)).toBe("total");
+    expect(partePeloValor([115], 115, 230, false)).toBe("sinal");
+    expect(partePeloValor([115], 115, 230, true)).toBe("restante");
+    expect(partePeloValor([50], 115, 230, false)).toBeNull();
+    expect(partePeloValor([], 115, 230, false)).toBeNull();
+  });
+});

@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     status++;
   }
   // prazos automáticos (mesma regra da planilha): sinal não pago no prazo libera a vaga;
-  // sinal pago sem quitar até o "Quitar até" cancela a reserva.
+  // sinal pago sem quitar até o "Quitar até" também vira "Prazo vencido" (o gestor decide).
   const agora = new Date();
   let vencidas = 0;
   let canceladas = 0;
@@ -64,7 +64,8 @@ export async function POST(req: Request) {
     } else {
       const lim = quitarAte(d);
       if (lim && lim < agora) {
-        await mudarStatus(admin, r.codigo, "Cancelada", "automático", `Cancelada sozinha: o restante não foi quitado até ${fmtDataSP(lim)}. Se o cliente pagou, mude para "Pago"`);
+        // não cancela sozinha: fica "Prazo vencido" para o gestor dar novo prazo, marcar pago ou excluir como perdida
+        await mudarStatus(admin, r.codigo, "Prazo vencido", "automático", `Prazo para quitar passou em ${fmtDataSP(lim)}: o gestor decide (novo prazo, pago ou perdida)`);
         canceladas++;
       }
     }

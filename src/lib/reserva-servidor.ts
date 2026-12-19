@@ -3,10 +3,10 @@ import "server-only";
 import { after } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { chavesDaPlanilha, statusParaPlanilha } from "@/lib/planilha";
+import { chavesDaPlanilha, prazoParaPlanilha, statusParaPlanilha } from "@/lib/planilha";
 import { novoStatusDaLinha, type StatusReserva } from "@/lib/reserva-site";
 import { inicioViagem, numeroBr, prazoQuitacao, type LinhaReserva } from "@/lib/contrato";
-import { conferirValor, valoresDoTexto, parteAutomatica, type Parte } from "@/lib/comprovante";
+import { conferirValor, valoresDoTexto, partePeloValor, NOME_PARTE, type Parte } from "@/lib/comprovante";
 import { paraSite, type ViagemAgenda } from "@/lib/viagens";
 
 export type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
@@ -81,6 +81,11 @@ export async function mudarStatus(admin: Admin, codigo: string, novo: StatusRese
       if (pago && !d._crm_pago_em && !String(d["Sinal pago em"] ?? "")) d._crm_pago_em = agora.toISOString();
       if (novo === "Sinal pago" && !d._crm_quitar_ate && !String(d["Quitar até"] ?? "") && quitar) d._crm_quitar_ate = quitar;
       if (obs) d["Observações"] = `${String(d["Observações"] ?? "")} [${obs}]`.trim();
+      // decidido (pago, novo prazo, cancelada): sai o aviso "você decide"
+      if (por !== "automático") {
+        delete d._crm_decidir;
+        delete d._crm_decidir_texto;
+      }
     }
     await admin.from("reservas").update({ status: st, dados: d }).eq("id", l.id);
   }
@@ -153,6 +158,56 @@ export async function lerEAnotarComprovante(admin: Admin, codigo: string, caminh
   await anotar(admin, c.id, parte === "restante" ? { _crm_comprovantes: nova, _crm_restante_leitura: conf.texto } : { _crm_comprovantes: nova, _crm_comprovante_leitura: conf.texto });
 }
 
+/** Fim do dia (horário de Brasília) de uma data AAAA-MM-DD. */
+function fimDoDia(dataISO: string): string {
+  return new Date(`${dataISO}T23:59:00-03:00`).toISOString();
+}
+
+/** Novo prazo para a reserva com prazo vencido (ou a vencer): antes do sinal, prazo do sinal; com sinal pago, prazo para quitar. */
+export async function novoPrazo(admin: Admin, codigo: string, dataISO: string, por: string): Promise<{ ok: boolean; mensagem: string }> {
+  const linhas = await linhasDaReserva(admin, codigo);
+  const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
+  if (!c) return { ok: false, mensagem: "Reserva não encontrada." };
+  if (c.status === "Pago" || c.status === "Cancelada") return { ok: false, mensagem: `A reserva está ${c.status}: não tem prazo para mudar.` };
+  const quando = fimDoDia(dataISO);
+  if (Date.parse(quando) < Date.now()) return { ok: false, mensagem: "Escolha uma data de hoje em diante." };
+  const sinalPago = c.status === "Sinal pago" || !!(c.dados._crm_pago_em || String(c.dados["Sinal pago em"] ?? ""));
+  const dataBr = dataISO.split("-").reverse().join("/");
+  if (sinalPago) {
+    await anotar(admin, c.id, { _crm_quitar_ate: quando, _crm_prazo_por: por }, ["_crm_decidir", "_crm_decidir_texto"]);
+    if (c.status !== "Sinal pago") await mudarStatus(admin, codigo, "Sinal pago", por, `Novo prazo para quitar: ${dataBr}`);
+    after(() => prazoParaPlanilha(codigo, { quitar: quando }));
+    return { ok: true, mensagem: `Prazo para quitar: ${dataBr}. Reserva em andamento (sinal pago).` };
+  }
+  await anotar(admin, c.id, { _crm_prazo: quando, _crm_prazo_por: por }, ["_crm_decidir", "_crm_decidir_texto"]);
+  if (c.status !== "Aguardando sinal") await mudarStatus(admin, codigo, "Aguardando sinal", por, `Novo prazo para o sinal: ${dataBr}`);
+  after(() => prazoParaPlanilha(codigo, { sinal: quando }));
+  return { ok: true, mensagem: `Prazo do sinal: ${dataBr}. Reserva em andamento (aguardando sinal).` };
+}
+
+/** Reserva perdida: sai do CRM (arquivos incluídos). A planilha guarda a linha como "Cancelada" e não traz de volta. */
+export async function excluirReservaPerdida(admin: Admin, codigo: string, por: string): Promise<{ ok: boolean; mensagem: string }> {
+  const linhas = await linhasDaReserva(admin, codigo);
+  const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? "")) ?? linhas[0];
+  if (!c) return { ok: false, mensagem: "Reserva não encontrada." };
+  if (c.status === "Pago" || c.status === "Sinal pago") return { ok: false, mensagem: "Reserva com pagamento confirmado não é excluída como perdida." };
+  const resumo = { nome: c.nome, viagem: c.viagem_id, destino: c.dados.Destino ?? null, data: c.dados.Data ?? null, total: c.total_reserva, status: c.status, passageiros: linhas.map((l) => l.nome) };
+  const { error: e1 } = await admin.from("reservas_excluidas").upsert({ codigo, por, motivo: "perdida", resumo });
+  if (e1) return { ok: false, mensagem: "Não foi possível excluir agora." };
+  // cópia de segurança: a planilha marca como Cancelada (a linha fica lá, o banco não traz de volta)
+  await statusParaPlanilha(codigo, "Cancelada", 20_000).catch(() => null);
+  const arquivos: string[] = [];
+  for (const l of linhas) {
+    const comps = Array.isArray(l.dados._crm_comprovantes) ? (l.dados._crm_comprovantes as { caminho?: string }[]) : [];
+    for (const x of comps) if (x.caminho) arquivos.push(x.caminho);
+    if (typeof l.dados._crm_contrato_arquivo === "string") arquivos.push(l.dados._crm_contrato_arquivo);
+  }
+  if (arquivos.length) await admin.storage.from(BUCKET).remove(arquivos);
+  const { error } = await admin.from("reservas").delete().eq("codigo", codigo);
+  if (error) return { ok: false, mensagem: "Não foi possível excluir agora." };
+  return { ok: true, mensagem: `Reserva ${codigo} excluída. A vaga voltou para o site.` };
+}
+
 export async function guardarArquivo(admin: Admin, caminho: string, bytes: Uint8Array, tipo: string) {
   const { error } = await admin.storage.from(BUCKET).upload(caminho, bytes, { contentType: tipo, upsert: true });
   if (error) throw new Error(error.message);
@@ -173,28 +228,51 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   if (c.status === "Cancelada" && origem === "site") return { ok: false as const, motivo: "cancelada" };
   const agora = new Date();
   let status = c.status ?? "";
-  const quitaJa = /^Valor total/.test(String(c.dados["Pagar agora"] ?? ""));
-  const esperandoSinal = status === "Aguardando sinal" || status === "Prazo vencido";
-  // restante só existe depois do sinal; antes disso o comprovante é do sinal (ou do total, se escolheu quitar já)
-  let parte: Parte = parteDita ?? parteAutomatica(status, quitaJa);
-  if (esperandoSinal && parte === "restante") parte = quitaJa ? "total" : "sinal";
-  const caminho = `comprovantes/${codigo}/${parte}-${agora.toISOString().replace(/[:.]/g, "-")}.${ext}`;
+  const sinalPago = status === "Sinal pago" || status === "Pago" || !!(c.dados._crm_pago_em || String(c.dados["Sinal pago em"] ?? ""));
+
+  // 1º lê o valor: é ele que diz se foi o sinal, o restante ou a viagem toda
+  const texto = await Promise.race([textoDoComprovante(bytes, tipo), new Promise<string>((ok) => setTimeout(() => ok(""), 25_000))]).catch(() => "");
+  const valores = valoresDoTexto(texto);
+  const sinal = numeroBr(c.dados["Sinal (50%)"]);
+  const total = numeroBr(c.dados["Total da reserva"]) || numeroBr(c.total_reserva);
+  const achou = partePeloValor(valores, sinal, total, sinalPago);
+  // valor não bateu (ou não deu para ler): vale a parte que o gestor escolheu no CRM; senão, o gestor decide
+  const escolhida = !achou && origem === "crm" && parteDita ? parteDita : null;
+  const parte: Parte | undefined = achou ?? escolhida ?? undefined;
+  const conf = parte ? conferirValor(valores, sinal, total, parte) : conferirValor(valores, sinal, total);
+
+  const caminho = `comprovantes/${codigo}/${parte ?? "pagamento"}-${agora.toISOString().replace(/[:.]/g, "-")}.${ext}`;
   await guardarArquivo(admin, caminho, bytes, tipo);
   const lista = (Array.isArray(c.dados._crm_comprovantes) ? c.dados._crm_comprovantes : []) as ComprovanteGuardado[];
-  const item: ComprovanteGuardado = { caminho, tipo, em: agora.toISOString(), por, leitura: "Lendo o valor…", valor: null, parte };
-  // cada parte tem a sua conferência no banco: o restante novo não desfaz o "sinal conferido"
-  await anotar(admin, c.id, parte === "restante" ? { _crm_comprovantes: [...lista, item], _crm_restante_conferido: false, _crm_restante_em: agora.toISOString() } : { _crm_comprovantes: [...lista, item], _crm_pix_conferido: false });
-
+  const item: ComprovanteGuardado = { caminho, tipo, em: agora.toISOString(), por, leitura: conf.texto, valor: conf.valor, parte };
   const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(agora);
   const onde = origem === "site" ? "enviado no site" : "anexado no CRM";
-  if (esperandoSinal) {
-    const novo: StatusReserva = parte === "sinal" ? "Sinal pago" : "Pago";
-    await mudarStatus(admin, codigo, novo, por, `${novo === "Pago" ? "Pagamento total" : "Sinal"} marcado pelo comprovante ${onde} em ${quando}: conferir no Bradesco`);
-    status = novo;
-  } else if (status === "Sinal pago" && parte !== "sinal") {
-    await mudarStatus(admin, codigo, "Pago", por, `Restante marcado como pago pelo comprovante ${onde} em ${quando}: conferir no Bradesco`);
-    status = "Pago";
+
+  if (!parte) {
+    // em andamento: o gestor vê o valor lido e escolhe (sinal pago, pago, novo prazo ou perdida)
+    await anotar(admin, c.id, {
+      _crm_comprovantes: [...lista, item],
+      _crm_comprovante_leitura: conf.texto,
+      _crm_decidir: "gestor",
+      _crm_decidir_texto: `Comprovante ${onde} em ${quando}: ${conf.texto}`,
+    });
+    return { ok: true as const, status, caminho, parte: undefined, leitura: conf.texto };
   }
-  after(() => lerEAnotarComprovante(admin, codigo, caminho, bytes, tipo));
-  return { ok: true as const, status, caminho, parte };
+
+  // cada parte tem a sua conferência no banco: o restante novo não desfaz o "sinal conferido"
+  await anotar(
+    admin,
+    c.id,
+    parte === "restante"
+      ? { _crm_comprovantes: [...lista, item], _crm_restante_conferido: false, _crm_restante_em: agora.toISOString(), _crm_restante_leitura: conf.texto }
+      : { _crm_comprovantes: [...lista, item], _crm_pix_conferido: false, _crm_comprovante_leitura: conf.texto },
+    ["_crm_decidir", "_crm_decidir_texto"],
+  );
+  const valorTxt = conf.valor != null ? ` de ${conf.valor.toFixed(2).replace(".", ",")}` : "";
+  const novo: StatusReserva | null = parte === "sinal" ? (sinalPago ? null : "Sinal pago") : status === "Pago" ? null : "Pago";
+  if (novo && novo !== status) {
+    await mudarStatus(admin, codigo, novo, por, `${NOME_PARTE[parte][0].toUpperCase()}${NOME_PARTE[parte].slice(1)} pago: comprovante${valorTxt} ${onde} em ${quando}${achou ? " (valor lido)" : ""}${status === "Prazo vencido" ? ", depois do prazo" : ""}: conferir no Bradesco`);
+    status = novo;
+  }
+  return { ok: true as const, status, caminho, parte, leitura: conf.texto };
 }

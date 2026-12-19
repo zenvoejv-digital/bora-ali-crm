@@ -56,6 +56,9 @@ export type Reserva = {
   /** "ok" valor confere · "alerta" não bate ou não deu para ler · "" sem leitura */
   leituraTom: "ok" | "alerta" | "";
   contratoUrl: string;
+  /** comprovante cujo valor não bateu com o sinal, o restante nem o total: "gestor" decide */
+  decidir: "" | "lendo" | "gestor";
+  decidirTexto: string;
   /** comprovantes guardados no CRM (enviados no site ou anexados pela equipe) */
   comprovantesCrm: number;
   /** abre o último comprovante guardado no CRM (só a equipe) */
@@ -183,6 +186,8 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       comprovanteLeitura: leitura,
       leituraTom: /✓/.test(leitura) ? "ok" : leitura ? "alerta" : "",
       comprovantesCrm: doCrm.length,
+      decidir: c.status !== "Pago" && c.status !== "Cancelada" && texto(d, "_crm_decidir") === "gestor" ? "gestor" : "",
+      decidirTexto: texto(d, "_crm_decidir_texto"),
       comprovanteCrmUrl: doCrm.length ? `/documento/comprovante?c=${encodeURIComponent(codigo)}` : "",
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
       menores: menoresDaReserva(g),

@@ -56,6 +56,13 @@ export async function statusParaPlanilha(codigo: string, status: string, tempoMs
   return postar({ tipo: "crm", acao: "status", codigo, status, token }, tempoMs);
 }
 
+/** Prazo novo dado no CRM (sinal ou quitação) também na planilha (cópia de segurança). */
+export async function prazoParaPlanilha(codigo: string, prazo: { sinal?: string; quitar?: string }, tempoMs = 25_000): Promise<RespostaPlanilha> {
+  const token = await tokenPlanilha();
+  if (!token) return { ok: false, erro: "token da planilha não configurado" };
+  return postar({ tipo: "crm", acao: "prazo", codigo, ...prazo, token }, tempoMs);
+}
+
 /** Chaves dos links de contrato/comprovante que a planilha já mandou aos clientes (HMAC guardado lá). */
 export async function chavesDaPlanilha(codigos: string[], tempoMs = 25_000): Promise<Record<string, string>> {
   const token = await tokenPlanilha();

@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirModulo } from "@/lib/sessao";
 import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
-import { anotar, linhasDaReserva, mudarStatus, receberComprovante } from "@/lib/reserva-servidor";
+import { anotar, excluirReservaPerdida, linhasDaReserva, mudarStatus, novoPrazo, receberComprovante } from "@/lib/reserva-servidor";
 import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE } from "@/lib/comprovante";
 
 /**
@@ -68,7 +68,8 @@ export async function anexarComprovante(_: { ok: boolean; mensagem: string } | n
   revalidatePath("/reservas");
   revalidatePath("/clientes/[id]", "page");
   if (!r.ok) return { ok: false, mensagem: "Não foi possível guardar o comprovante." };
-  return { ok: true, mensagem: `Comprovante do ${NOME_PARTE[r.parte]} guardado. Reserva: ${r.status}. O valor é conferido em instantes.` };
+  if (!r.parte) return { ok: true, mensagem: `Comprovante guardado na reserva. ${r.leitura} A situação não mudou: escolha o que fazer.` };
+  return { ok: true, mensagem: `Comprovante do ${NOME_PARTE[r.parte]} guardado na reserva. ${r.leitura} Situação: ${r.status}.` };
 }
 
 /** Gestor conferiu o Pix no Bradesco. */
@@ -102,4 +103,43 @@ export async function marcarAutorizacaoEntregue(codigo: string, ordem: number, e
   const l = linhas.find((x) => x.ordem === ordem);
   if (l) await anotar(admin, l.id, { _crm_autorizacao_entregue: entregue });
   revalidatePath(`/reservas/${codigo}`);
+}
+
+async function podeMexer(codigo: string) {
+  const perfil = await exigirModulo("reservas");
+  if (perfil.papel === "vendedor") return { erro: "Só admin ou gestor muda prazos e exclui reservas." } as const;
+  if (!CODIGO.test(codigo)) return { erro: "Reserva inválida." } as const;
+  const supabase = await createClient();
+  const { data } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
+  if (!data?.length) return { erro: "Reserva não encontrada." } as const;
+  const admin = createAdminClient();
+  if (!admin) return { erro: "Servidor sem configuração." } as const;
+  return { perfil, admin } as const;
+}
+
+function revalidarReserva(codigo: string) {
+  revalidatePath("/reservas");
+  revalidatePath(`/reservas/${codigo}`);
+  revalidatePath("/clientes/[id]", "page");
+  revalidatePath("/pacotes");
+  revalidatePath("/", "layout");
+}
+
+/** Prazo vencido (ou perto de vencer): o gestor dá um novo prazo e a reserva volta a ficar em andamento. */
+export async function darNovoPrazo(codigo: string, data: string): Promise<{ ok: boolean; mensagem: string }> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return { ok: false, mensagem: "Escolha a nova data." };
+  const p = await podeMexer(codigo);
+  if ("erro" in p) return { ok: false, mensagem: p.erro ?? "Erro." };
+  const r = await novoPrazo(p.admin, codigo, data, p.perfil.nome);
+  revalidarReserva(codigo);
+  return r;
+}
+
+/** Reserva perdida: exclui do CRM (a planilha guarda como Cancelada). */
+export async function marcarPerdida(codigo: string): Promise<{ ok: boolean; mensagem: string }> {
+  const p = await podeMexer(codigo);
+  if ("erro" in p) return { ok: false, mensagem: p.erro ?? "Erro." };
+  const r = await excluirReservaPerdida(p.admin, codigo, p.perfil.nome);
+  revalidarReserva(codigo);
+  return r;
 }

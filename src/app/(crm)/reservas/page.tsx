@@ -12,6 +12,7 @@ import { formatarData, formatarMoeda } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
 import { AcoesPagamento } from "./acoes-pagamento";
+import { linkEnviarContrato } from "@/lib/mensagens-reserva";
 
 export const metadata: Metadata = { title: getModulo("reservas").titulo };
 
@@ -32,8 +33,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   );
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
   const resolver = todas
-    .filter((r) => (r.status === "Prazo vencido" || r.status === "Aguardando sinal") && (!viagemSel || r.viagemId === viagemSel))
-    .sort((a, b) => (a.status === b.status ? 0 : a.status === "Prazo vencido" ? -1 : 1));
+    .filter((r) => (r.status === "Prazo vencido" || r.status === "Aguardando sinal" || r.decidir === "gestor") && (!viagemSel || r.viagemId === viagemSel))
+    .sort((a, b) => Number(b.decidir === "gestor") - Number(a.decidir === "gestor") || (a.status === b.status ? 0 : a.status === "Prazo vencido" ? -1 : 1));
   const alertas = ativas.filter((r) => r.leituraTom === "alerta");
   const aQuitar = todas.filter((r) => r.status === "Sinal pago" && r.restante > 0).sort((a, b) => (a.diasParaQuitar ?? 9999) - (b.diasParaQuitar ?? 9999));
   const menoresAtivos = ativas.flatMap((r) => r.menores);
@@ -95,7 +96,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
             <span className="font-normal normal-case text-slate-400">· {resolver.length} {resolver.length === 1 ? "reserva" : "reservas"}{viagemSel ? " nesta viagem" : ""}</span>
           </h2>
           <p className="mb-3 mt-0.5 text-xs text-slate-400">
-            Prazo vencido e aguardando sinal. Anexe o comprovante que chegou no WhatsApp ou marque como pago aqui mesmo. Quem manda o comprovante pelo site continua caindo aqui sozinho.
+            Prazo vencido, aguardando sinal e comprovantes para você decidir. Ao anexar (aqui ou o cliente pelo site), o valor é lido: se for o sinal ou a viagem toda, a situação muda sozinha. Se não bater, a reserva fica em andamento e você escolhe: pago, novo prazo ou perdida.
           </p>
           <ul className="grid gap-3 lg:grid-cols-2">
             {resolver.map((r) => (
@@ -113,7 +114,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                   <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
                 ) : null}
                 <div className="mt-1.5 flex flex-wrap gap-x-3"><LinksComprovante r={r} vazio /></div>
-                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} />
+                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} />
               </li>
             ))}
           </ul>
@@ -137,7 +138,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <span className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}{r.quitarAteData ? ` · até ${formatarData(r.quitarAteData)}` : ""}</span>
                   </span>
                   <div className="flex w-full flex-wrap items-center gap-x-3"><LinksComprovante r={r} /></div>
-                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} /></div>
+                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} /></div>
                 </li>
               );
             })}
@@ -284,7 +285,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                           </a>
                         ) : null}
                       </div>
-                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} />
+                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} />
                     </td>
                     <td className="px-5 py-3 text-right">
                       {wa ? (
