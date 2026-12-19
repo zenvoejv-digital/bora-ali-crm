@@ -178,7 +178,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       contratante: c,
       passageiros: g,
       total: Number(c.total_reserva ?? 0),
-      oQueFazer: oQueFazerAtual(texto(d, "O que fazer"), c.status ?? ""),
+      oQueFazer: oQueFazerAtual(texto(d, "O que fazer"), c.status ?? "", doCrm.length > 0),
       contrato: texto(d, "Contrato"),
       comprovante: texto(d, "Comprovante do sinal"),
       pixConferido: texto(d, "Pix conferido").toUpperCase() === "TRUE",

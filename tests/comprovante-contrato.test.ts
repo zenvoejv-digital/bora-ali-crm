@@ -109,5 +109,6 @@ describe("o que fazer atual", () => {
     expect(oQueFazerAtual("Prazo do pagamento vencido: vaga liberada", "Pago")).toBe("");
     expect(oQueFazerAtual("Prazo do pagamento vencido: vaga liberada · Contrato não assinado: toque em \"Enviar contrato\"", "Sinal pago")).toBe("Contrato não assinado: toque em \"Enviar contrato\"");
     expect(oQueFazerAtual("Prazo do pagamento vencido: vaga liberada", "Prazo vencido")).toBe("Prazo do pagamento vencido: vaga liberada");
+    expect(oQueFazerAtual("Falta o comprovante: peça ao cliente ou salve na pasta do Drive · Contrato não assinado", "Pago", true)).toBe("Contrato não assinado");
   });
 });
