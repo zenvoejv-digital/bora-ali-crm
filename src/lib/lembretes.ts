@@ -14,6 +14,9 @@ export type Lembrete = {
 export type Quitacao = { codigo: string; nome: string; destino: string; data: string; restante: number; dias: number; quitarAte: string | null };
 export const DIAS_AVISO_QUITAR = 5;
 
+/** Viagem futura que ficou sem vagas (avisa a gestão). */
+export type Lotada = { id: string; destino: string; data: string; vagas: number; ocupadas: number };
+
 export function textoQuitacao(q: Pick<Quitacao, "dias">): string {
   if (q.dias < 0) return `prazo vencido há ${-q.dias} dia${q.dias === -1 ? "" : "s"}`;
   if (q.dias === 0) return "vence hoje";
@@ -25,6 +28,8 @@ export type ResumoLembretes = {
   hoje: Lembrete[];
   /** Restantes a receber que vencem em até 5 dias (só para admin/gestor). */
   quitacoes?: Quitacao[];
+  /** Viagens futuras sem vagas (só para admin/gestor). */
+  lotadas?: Lotada[];
   /** Quantos vencidos/de hoje vieram de um atendimento (retorno marcado). */
   retornos: number;
   geradoEm: string;

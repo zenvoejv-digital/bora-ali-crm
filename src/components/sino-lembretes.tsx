@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Bell, BellRing, CalendarClock, Wallet, X } from "lucide-react";
+import { Bell, BellRing, Bus, CalendarClock, Wallet, X } from "lucide-react";
 import { quandoRelativo, textoQuitacao, type Lembrete, type ResumoLembretes } from "@/lib/lembretes";
 import { publicarLembretes, useLembretes } from "@/components/lembretes-store";
 import { ativarPush, desativarPush, iphoneSemApp, pushAtivoNesteAparelho, sincronizarPush, suportaPush } from "@/lib/push-cliente";
@@ -80,6 +80,9 @@ function notificarNovos(r: ResumoLembretes) {
     avisar(`💰 ${quitNovas.length} restantes vencem em até 5 dias`, quitNovas.slice(0, 3).map((q) => `${q.nome.split(" ")[0]} (${q.dias <= 0 ? "hoje/vencido" : q.dias + "d"})`).join(" · "), "quitar-varios");
   }
   quitNovas.forEach((q) => (avisados[`q${q.codigo}-${dia}`] = agora));
+  const lotNovas = (r.lotadas ?? []).filter((v) => !avisados[`l${v.id}-${v.vagas}`]);
+  lotNovas.forEach((v) => avisar(`🚌 Viagem lotada: ${v.destino}`, `${v.data} · ${v.ocupadas} de ${v.vagas} vagas. O site só aceita lista de espera.`, `lotada-${v.id}`));
+  lotNovas.forEach((v) => (avisados[`l${v.id}-${v.vagas}`] = agora));
   novos.forEach((l) => (avisados[`v${l.id}`] = agora));
   if (r.vencidos.length) avisados[chaveDia] = agora;
   gravarAvisados(avisados);
@@ -198,8 +201,9 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
   const vencidos = resumo.vencidos.length;
   const hoje = resumo.hoje.length;
   const quitacoes = resumo.quitacoes ?? [];
+  const lotadas = resumo.lotadas ?? [];
   const urgentes = quitacoes.filter((q) => q.dias <= 1).length;
-  const total = vencidos + hoje + quitacoes.length;
+  const total = vencidos + hoje + quitacoes.length + lotadas.length;
   const agora = new Date(resumo.geradoEm);
 
   return (
@@ -208,7 +212,7 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
         type="button"
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
-        aria-label={total ? `${vencidos} lembretes vencidos, ${hoje} para hoje e ${quitacoes.length} restantes perto do prazo` : "Lembretes"}
+        aria-label={total ? `${vencidos} lembretes vencidos, ${hoje} para hoje, ${quitacoes.length} restantes perto do prazo e ${lotadas.length} viagens lotadas` : "Lembretes"}
         className={clsx(
           "relative grid size-10 place-items-center rounded-full bg-white shadow-sm ring-1 transition hover:bg-slate-50",
           vencidos || urgentes ? "text-red-600 ring-red-200" : "text-slate-600 ring-slate-200",
@@ -244,7 +248,7 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
             </p>
           ) : permissao !== "indisponivel" ? (
             <button type="button" disabled={ativando} onClick={ativar} className="mb-2 w-full rounded-xl bg-primaria/10 px-3 py-2 text-left text-xs font-medium text-primaria hover:bg-primaria/15 disabled:opacity-60">
-              {ativando ? "Ativando…" : "🔔 Ativar avisos neste aparelho: o celular/computador avisa quando um lembrete vencer e quando faltarem 5 dias para um cliente quitar a viagem, mesmo com o CRM fechado."}
+              {ativando ? "Ativando…" : "🔔 Ativar avisos neste aparelho: o celular/computador avisa quando um lembrete vencer e quando faltarem 5 dias para um cliente quitar a viagem e quando uma viagem lotar, mesmo com o CRM fechado."}
             </button>
           ) : null}
           {erroPush ? <p className="mb-2 px-2 text-xs text-red-700">{erroPush}</p> : null}
@@ -274,6 +278,21 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
                           <span className={q.dias <= 1 ? "font-semibold text-red-700" : q.dias <= 3 ? "font-semibold text-red-600" : "font-semibold text-amber-700"}>{textoQuitacao(q)}</span>
                           {" · falta "}{q.restante.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                         </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {lotadas.length ? (
+              <>
+                <p className="flex items-center gap-1 px-2 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-700"><Bus className="size-3.5" aria-hidden /> Viagens lotadas ({lotadas.length})</p>
+                <ul>
+                  {lotadas.map((v) => (
+                    <li key={v.id}>
+                      <Link href={`/pacotes/${encodeURIComponent(v.id)}`} onClick={() => setAberto(false)} className="block rounded-lg px-2 py-2 hover:bg-slate-50">
+                        <p className="text-sm font-medium text-slate-900">{v.destino} <span className="font-normal text-slate-500">· {v.data}</span></p>
+                        <p className="text-xs text-slate-500"><span className="font-semibold text-red-700">{v.ocupadas} de {v.vagas} vagas</span> · site só com lista de espera</p>
                       </Link>
                     </li>
                   ))}

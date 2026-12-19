@@ -98,3 +98,29 @@ export function montarAvisosQuitacao(
   }
   return out;
 }
+
+/** Viagem que lotou: um aviso por viagem para admin/gestor (a qualquer hora). */
+export function montarAvisosLotadas(
+  lotadas: { id: string; destino: string; data: string; vagas: number; ocupadas: number }[],
+  pessoas: Pessoa[],
+  comAparelho: Set<string>,
+  jaEnviados: Set<string>,
+): Aviso[] {
+  const out: Aviso[] = [];
+  for (const u of pessoas.filter((p) => p.papel !== "vendedor").map((p) => p.userId)) {
+    if (!comAparelho.has(u)) continue;
+    for (const v of lotadas) {
+      const chave = `lotada:${v.id}:${v.vagas}`;
+      if (jaEnviados.has(`${u}|${chave}`)) continue;
+      out.push({
+        userId: u,
+        chave,
+        titulo: `🚌 Viagem lotada: ${v.destino}`,
+        texto: `${v.data} · ${v.ocupadas} de ${v.vagas} vagas ocupadas. O site já não aceita novas reservas (só lista de espera).`,
+        url: `/pacotes/${encodeURIComponent(v.id)}`,
+        tag: `lotada-${v.id}`,
+      });
+    }
+  }
+  return out;
+}

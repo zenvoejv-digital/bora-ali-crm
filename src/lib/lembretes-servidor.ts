@@ -1,11 +1,25 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { classificar, DIAS_AVISO_QUITAR, type Lembrete, type Quitacao, type ResumoLembretes } from "@/lib/lembretes";
+import { classificar, DIAS_AVISO_QUITAR, type Lembrete, type Lotada, type Quitacao, type ResumoLembretes } from "@/lib/lembretes";
+import { contarOcupadas, dataTextoAuto } from "@/lib/viagens";
 import { prazoDeQuitar } from "@/lib/reservas";
 
 type ClienteSupa = Awaited<ReturnType<typeof createClient>>;
 type LeitorReservas = Pick<ClienteSupa, "from">;
+
+/** Viagens ativas e futuras em que as reservas já ocupam todas as vagas. */
+export async function viagensLotadas(db: LeitorReservas, agora = new Date()): Promise<Lotada[]> {
+  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+  const [v, r] = await Promise.all([
+    db.from("viagens").select("id, destino, data_ida, data_volta, data_texto, vagas").eq("ativo", true).not("vagas", "is", null).gte("data_ida", hoje).limit(500),
+    db.from("reservas").select("viagem_id, status").not("viagem_id", "is", null).limit(20000),
+  ]);
+  const ocup = contarOcupadas((r.data ?? []) as { viagem_id: string | null; status: string | null }[]);
+  return ((v.data ?? []) as { id: string; destino: string; data_ida: string; data_volta: string | null; data_texto: string | null; vagas: number }[])
+    .filter((x) => x.vagas > 0 && (ocup[x.id] ?? 0) >= x.vagas)
+    .map((x) => ({ id: x.id, destino: x.destino, data: x.data_texto?.trim() || dataTextoAuto(x.data_ida, x.data_volta), vagas: x.vagas, ocupadas: ocup[x.id] ?? 0 }));
+}
 
 /** Reservas com sinal pago cujo prazo de quitar vence em até 5 dias (ou já venceu). */
 export async function quitacoesProximas(db: LeitorReservas, agora = new Date()): Promise<Quitacao[]> {
@@ -55,6 +69,8 @@ export async function carregarLembretes(userId: string): Promise<ResumoLembretes
   const resumo = classificar(itens, agora);
   // gestão (admin/gestor) também é avisada dos restantes a receber que vencem em até 5 dias
   const { data: eu } = await supabase.from("crm_usuarios").select("papel").eq("user_id", userId).maybeSingle();
-  if (eu && eu.papel !== "vendedor") resumo.quitacoes = await quitacoesProximas(supabase, agora);
+  if (eu && eu.papel !== "vendedor") {
+    [resumo.quitacoes, resumo.lotadas] = await Promise.all([quitacoesProximas(supabase, agora), viagensLotadas(supabase, agora)]);
+  }
   return resumo;
 }

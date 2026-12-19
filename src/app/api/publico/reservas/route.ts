@@ -61,6 +61,18 @@ export async function POST(req: Request) {
     return resposta({ ok: true, repetida: true, codigo: d.codigo, link: x["Link de pagamento"] || "", k: x._crm_k || "", prazo: x._crm_prazo || "" });
   }
 
+  // viagem já lotada (o cliente estava com a página antiga aberta): não aceita, o site oferece lista de espera
+  try {
+    const [{ data: vg }, { data: oc }] = await Promise.all([
+      admin.from("viagens").select("vagas").eq("id", d.viagem.id).maybeSingle(),
+      admin.from("reservas").select("viagem_id, status").eq("viagem_id", d.viagem.id),
+    ]);
+    const ja = contarOcupadas(oc ?? [])[d.viagem.id] ?? 0;
+    if (vg?.vagas != null && vg.vagas > 0 && ja >= vg.vagas) return resposta({ ok: false, esgotado: true, erro: "viagem esgotada" });
+  } catch {
+    /* sem resposta do banco: segue e a conferência abaixo marca se passar do limite */
+  }
+
   const agora = new Date();
   const { linhas, prazo } = montarLinhas(d, agora);
   linhas.forEach((l) => (l.dados._crm_origem = "site"));
