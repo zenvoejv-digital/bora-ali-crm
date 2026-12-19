@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chavesDaPlanilha, prazoParaPlanilha, statusParaPlanilha } from "@/lib/planilha";
 import { novoStatusDaLinha, type StatusReserva } from "@/lib/reserva-site";
 import { inicioViagem, numeroBr, prazoQuitacao, type LinhaReserva } from "@/lib/contrato";
-import { conferirValor, valoresDoTexto, partePeloValor, NOME_PARTE, type Parte } from "@/lib/comprovante";
+import { conferirValor, valoresDoTexto, pagouNoCartao, partePeloValor, NOME_PARTE, type Parte } from "@/lib/comprovante";
 import { paraSite, type ViagemAgenda } from "@/lib/viagens";
 
 export type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
@@ -153,7 +153,7 @@ export async function lerEAnotarComprovante(admin: Admin, codigo: string, caminh
   if (!c) return;
   const lista = (Array.isArray(c.dados._crm_comprovantes) ? c.dados._crm_comprovantes : []) as ComprovanteGuardado[];
   const parte = lista.find((x) => x.caminho === caminho)?.parte;
-  const conf = conferirValor(valoresDoTexto(texto), numeroBr(c.dados["Sinal (50%)"]), numeroBr(c.dados["Total da reserva"]) || numeroBr(c.total_reserva), parte);
+  const conf = conferirValor(valoresDoTexto(texto), numeroBr(c.dados["Sinal (50%)"]), numeroBr(c.dados["Total da reserva"]) || numeroBr(c.total_reserva), parte, pagouNoCartao(c.dados.Pagamento));
   const nova = lista.map((x) => (x.caminho === caminho ? { ...x, leitura: conf.texto, valor: conf.valor } : x));
   await anotar(admin, c.id, parte === "restante" ? { _crm_comprovantes: nova, _crm_restante_leitura: conf.texto } : { _crm_comprovantes: nova, _crm_comprovante_leitura: conf.texto });
 }
@@ -235,11 +235,12 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   const valores = valoresDoTexto(texto);
   const sinal = numeroBr(c.dados["Sinal (50%)"]);
   const total = numeroBr(c.dados["Total da reserva"]) || numeroBr(c.total_reserva);
-  const achou = partePeloValor(valores, sinal, total, sinalPago);
+  const cartao = pagouNoCartao(c.dados.Pagamento);
+  const achou = partePeloValor(valores, sinal, total, sinalPago, cartao);
   // valor não bateu (ou não deu para ler): vale a parte que o gestor escolheu no CRM; senão, o gestor decide
   const escolhida = !achou && origem === "crm" && parteDita ? parteDita : null;
   const parte: Parte | undefined = achou ?? escolhida ?? undefined;
-  const conf = parte ? conferirValor(valores, sinal, total, parte) : conferirValor(valores, sinal, total);
+  const conf = conferirValor(valores, sinal, total, parte, cartao);
 
   const caminho = `comprovantes/${codigo}/${parte ?? "pagamento"}-${agora.toISOString().replace(/[:.]/g, "-")}.${ext}`;
   await guardarArquivo(admin, caminho, bytes, tipo);

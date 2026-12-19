@@ -112,3 +112,15 @@ describe("o que fazer atual", () => {
     expect(oQueFazerAtual("Falta o comprovante: peça ao cliente ou salve na pasta do Drive · Contrato não assinado", "Pago", true)).toBe("Contrato não assinado");
   });
 });
+
+import { conferirValor as cv } from "@/lib/comprovante";
+describe("cartão com juros", () => {
+  it("aceita o total com juros no cartão", () => {
+    expect(partePeloValor([504.34], 230, 460, false, true)).toBe("total");
+    expect(partePeloValor([504.34], 230, 460, false, false)).toBeNull();
+    expect(partePeloValor([252], 230, 460, false, true)).toBe("sinal");
+    expect(cv([504.34], 230, 460, "total", true).texto).toMatch(/juros do cartão \(R\$ 44,34\)/);
+    expect(leituraAtual({ valor: 504.34, leitura: "⚠" }, "Pago", 230, 460, true)).toMatch(/^✓/);
+    expect(partePeloValor([700], 230, 460, false, true)).toBeNull();
+  });
+});

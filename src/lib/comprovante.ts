@@ -44,9 +44,20 @@ export function valorDaParte(parte: Parte, sinal: number, total: number): number
 
 export type Conferencia = { valor: number | null; confere: Parte | null; texto: string };
 
-/** Confere o valor lido com o valor da parte que o comprovante paga (e avisa se for de outra parte). */
-export function conferirValor(valores: number[], sinal: number, total: number, parte?: Parte): Conferencia {
-  const igual = (a: number, b: number) => b > 0 && Math.abs(a - b) < 0.011;
+/** Juros do cartão de crédito: o valor pago pode passar do valor da parte em até 30%. */
+export const JUROS_CARTAO_MAX = 0.3;
+const igual = (a: number, b: number) => b > 0 && Math.abs(a - b) < 0.011;
+const comJuros = (a: number, b: number, cartao: boolean) => cartao && b > 0 && a > b && a <= b * (1 + JUROS_CARTAO_MAX) + 0.01;
+/** "Pagou no cartão" pelo campo Pagamento da reserva. */
+export const pagouNoCartao = (pagamento: unknown) => /cart[aã]o/i.test(String(pagamento ?? ""));
+
+function textoJuros(v: number, esperado: number, parte: Parte): string {
+  return `✓ ${brl(v)} = ${NOME_PARTE[parte]} (${brl(esperado)}) + juros do cartão (${brl(Math.round((v - esperado) * 100) / 100)}).`;
+}
+
+/** Confere o valor lido com o valor da parte que o comprovante paga (e avisa se for de outra parte).
+ * No cartão de crédito, aceita o valor com juros (até 30% a mais). */
+export function conferirValor(valores: number[], sinal: number, total: number, parte?: Parte, cartao = false): Conferencia {
   if (!valores.length) return { valor: null, confere: null, texto: "Não consegui ler o valor: confira no Bradesco." };
   if (parte) {
     const esperado = valorDaParte(parte, sinal, total);
@@ -56,12 +67,17 @@ export function conferirValor(valores: number[], sinal: number, total: number, p
       const alvo = valorDaParte(outra, sinal, total);
       for (const v of valores) if (igual(v, alvo)) return { valor: v, confere: outra, texto: `⚠ ${brl(v)} é o valor do ${NOME_PARTE[outra]}, mas o comprovante foi enviado como ${NOME_PARTE[parte]} (${brl(esperado)}). Confira no Bradesco.` };
     }
+    for (const v of valores) if (comJuros(v, esperado, cartao)) return { valor: v, confere: parte, texto: textoJuros(v, esperado, parte) };
     return { valor: valores[0], confere: null, texto: `⚠ Valor lido ${brl(valores[0])} não bate com o ${NOME_PARTE[parte]} (${brl(esperado)}). Confira no Bradesco.` };
   }
   for (const v of valores) {
     if (igual(v, total)) return { valor: v, confere: "total", texto: `✓ ${brl(v)} confere com o valor total da reserva.` };
     if (igual(v, sinal)) return { valor: v, confere: "sinal", texto: `✓ ${brl(v)} confere com o sinal.` };
     if (igual(v, total - sinal)) return { valor: v, confere: "restante", texto: `✓ ${brl(v)} confere com o restante.` };
+  }
+  for (const v of valores) {
+    if (comJuros(v, total, cartao)) return { valor: v, confere: "total", texto: textoJuros(v, total, "total") };
+    if (comJuros(v, sinal, cartao)) return { valor: v, confere: "sinal", texto: textoJuros(v, sinal, "sinal") };
   }
   const v = valores[0];
   return { valor: v, confere: null, texto: `⚠ Valor lido ${brl(v)} não bate com o sinal (${brl(sinal)}), o restante (${brl(total - sinal)}) nem o total (${brl(total)}). Confira no Bradesco.` };
@@ -71,21 +87,25 @@ export function conferirValor(valores: number[], sinal: number, total: number, p
  * Pelo valor lido, de qual pagamento é o comprovante: total, sinal (se o sinal ainda não foi pago)
  * ou restante (se o sinal já foi pago). Sem bater com nada, null: o gestor decide.
  */
-export function partePeloValor(valores: number[], sinal: number, total: number, sinalPago: boolean): Parte | null {
-  const igual = (a: number, b: number) => b > 0 && Math.abs(a - b) < 0.011;
-  if (valores.some((v) => igual(v, total))) return "total";
+export function partePeloValor(valores: number[], sinal: number, total: number, sinalPago: boolean, cartao = false): Parte | null {
   const parte: Parte = sinalPago ? "restante" : "sinal";
-  return valores.some((v) => igual(v, valorDaParte(parte, sinal, total))) ? parte : null;
+  const alvo = valorDaParte(parte, sinal, total);
+  if (valores.some((v) => igual(v, total))) return "total";
+  if (valores.some((v) => igual(v, alvo))) return parte;
+  // cartão com juros: o valor maior vem do total; o sinal com juros fica abaixo do total
+  if (valores.some((v) => comJuros(v, total, cartao))) return "total";
+  if (valores.some((v) => comJuros(v, alvo, cartao) && !(v >= total))) return parte;
+  return null;
 }
 
 /**
  * Texto da leitura do último comprovante para a lista: com o valor lido, refaz a conferência
  * pelo valor (sinal, restante ou total), de acordo com a situação atual da reserva.
  */
-export function leituraAtual(item: { leitura?: string; valor?: number | null } | undefined, status: string, sinal: number, total: number): string {
+export function leituraAtual(item: { leitura?: string; valor?: number | null } | undefined, status: string, sinal: number, total: number, cartao = false): string {
   if (!item) return "";
   if (item.valor == null || !(total > 0)) return String(item.leitura ?? "");
   const sinalPago = status === "Sinal pago" || status === "Pago";
-  const parte = partePeloValor([item.valor], sinal, total, sinalPago) ?? partePeloValor([item.valor], sinal, total, !sinalPago);
-  return parte ? conferirValor([item.valor], sinal, total, parte).texto : conferirValor([item.valor], sinal, total).texto;
+  const parte = partePeloValor([item.valor], sinal, total, sinalPago, cartao) ?? partePeloValor([item.valor], sinal, total, !sinalPago, cartao);
+  return parte ? conferirValor([item.valor], sinal, total, parte, cartao).texto : conferirValor([item.valor], sinal, total, undefined, cartao).texto;
 }

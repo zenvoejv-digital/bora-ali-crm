@@ -3,7 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { menoresDaReserva, type Menor } from "@/lib/menores";
 import { numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
-import { leituraAtual } from "@/lib/comprovante";
+import { leituraAtual, pagouNoCartao } from "@/lib/comprovante";
 import { oQueFazerAtual } from "@/lib/o-que-fazer";
 
 /** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
@@ -177,7 +177,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
     // a leitura do comprovante guardado no CRM vale mais que a anotada pela planilha;
     // refeita pelo valor lido, para um aviso antigo ("enviado como sinal") não ficar depois de pago
     const leitura =
-      leituraAtual(doCrm.at(-1), c.status ?? "", numeroBr(d["Sinal (50%)"]), numeroBr(d["Total da reserva"]) || Number(c.total_reserva ?? 0)) || texto(d, "_comprovante_leitura");
+      leituraAtual(doCrm.at(-1), c.status ?? "", numeroBr(d["Sinal (50%)"]), numeroBr(d["Total da reserva"]) || Number(c.total_reserva ?? 0), pagouNoCartao(c.pagamento ?? d.Pagamento)) || texto(d, "_comprovante_leitura");
     lista.push({
       codigo,
       recebidoEm: c.recebido_em,
