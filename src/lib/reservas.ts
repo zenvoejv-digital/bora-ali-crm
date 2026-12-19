@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { menoresDaReserva, type Menor } from "@/lib/menores";
 import { numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
 import { leituraAtual } from "@/lib/comprovante";
+import { oQueFazerAtual } from "@/lib/o-que-fazer";
 
 /** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
 export type LinhaReserva = {
@@ -177,7 +178,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       contratante: c,
       passageiros: g,
       total: Number(c.total_reserva ?? 0),
-      oQueFazer: texto(d, "O que fazer"),
+      oQueFazer: oQueFazerAtual(texto(d, "O que fazer"), c.status ?? ""),
       contrato: texto(d, "Contrato"),
       comprovante: texto(d, "Comprovante do sinal"),
       pixConferido: texto(d, "Pix conferido").toUpperCase() === "TRUE",

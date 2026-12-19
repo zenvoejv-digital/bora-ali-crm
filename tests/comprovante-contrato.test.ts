@@ -102,3 +102,12 @@ describe("leitura atual", () => {
     expect(leituraAtual({ leitura: "Lendo", valor: null }, "Pago", 115, 230)).toBe("Lendo");
   });
 });
+
+import { oQueFazerAtual } from "@/lib/o-que-fazer";
+describe("o que fazer atual", () => {
+  it("tira o prazo vencido quando pagou", () => {
+    expect(oQueFazerAtual("Prazo do pagamento vencido: vaga liberada", "Pago")).toBe("");
+    expect(oQueFazerAtual("Prazo do pagamento vencido: vaga liberada · Contrato não assinado: toque em \"Enviar contrato\"", "Sinal pago")).toBe("Contrato não assinado: toque em \"Enviar contrato\"");
+    expect(oQueFazerAtual("Prazo do pagamento vencido: vaga liberada", "Prazo vencido")).toBe("Prazo do pagamento vencido: vaga liberada");
+  });
+});
