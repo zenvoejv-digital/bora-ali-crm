@@ -56,6 +56,10 @@ export type Reserva = {
   /** "ok" valor confere · "alerta" não bate ou não deu para ler · "" sem leitura */
   leituraTom: "ok" | "alerta" | "";
   contratoUrl: string;
+  /** comprovantes guardados no CRM (enviados no site ou anexados pela equipe) */
+  comprovantesCrm: number;
+  /** abre o último comprovante guardado no CRM (só a equipe) */
+  comprovanteCrmUrl: string;
   /** passageiros menores de idade, com a autorização e quem assina */
   menores: Menor[];
 };
@@ -153,6 +157,10 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
     g.sort((a, b) => a.ordem - b.ordem);
     const c = g.find((x) => (x.tipo ?? "").startsWith("Contratante")) ?? g[0];
     const d = (c.dados ?? {}) as Record<string, string>;
+    const bruto = (c.dados as Record<string, unknown> | null)?._crm_comprovantes;
+    const doCrm = (Array.isArray(bruto) ? bruto : []) as { leitura?: string }[];
+    // a leitura do comprovante guardado no CRM vale mais que a anotada pela planilha
+    const leitura = String(doCrm.at(-1)?.leitura ?? "") || texto(d, "_comprovante_leitura");
     lista.push({
       codigo,
       recebidoEm: c.recebido_em,
@@ -172,8 +180,10 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       parcelas: Math.max(1, Number(texto(d, "Parcelas").replace(/\D/g, "")) || 1),
       rotuloPagamento: rotuloPagamento(c.status ?? "", c.pagamento ?? texto(d, "Pagamento"), Number(texto(d, "Parcelas").replace(/\D/g, "")) || 1),
       comprovanteUrl: linkDrive(texto(d, "_comprovante_url")),
-      comprovanteLeitura: texto(d, "_comprovante_leitura"),
-      leituraTom: /✓/.test(texto(d, "_comprovante_leitura")) ? "ok" : texto(d, "_comprovante_leitura") ? "alerta" : "",
+      comprovanteLeitura: leitura,
+      leituraTom: /✓/.test(leitura) ? "ok" : leitura ? "alerta" : "",
+      comprovantesCrm: doCrm.length,
+      comprovanteCrmUrl: doCrm.length ? `/documento/comprovante?c=${encodeURIComponent(codigo)}` : "",
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
       menores: menoresDaReserva(g),
       ...prazoDeQuitar(c.status ?? "", d, Number(c.total_reserva ?? 0)),

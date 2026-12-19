@@ -66,6 +66,7 @@ export async function anexarComprovante(_: { ok: boolean; mensagem: string } | n
   const r = await receberComprovante(admin, codigo, new Uint8Array(await arq.arrayBuffer()), arq.type, ext, perfil.nome, "crm", ehParte(parteTxt) ? parteTxt : undefined);
   revalidatePath(`/reservas/${codigo}`);
   revalidatePath("/reservas");
+  revalidatePath("/clientes/[id]", "page");
   if (!r.ok) return { ok: false, mensagem: "Não foi possível guardar o comprovante." };
   return { ok: true, mensagem: `Comprovante do ${NOME_PARTE[r.parte]} guardado. Reserva: ${r.status}. O valor é conferido em instantes.` };
 }

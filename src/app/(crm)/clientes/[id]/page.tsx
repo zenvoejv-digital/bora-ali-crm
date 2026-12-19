@@ -13,6 +13,7 @@ import { CANAIS, formatarDiaHora, listarAgenda, listarAtendimentos, NOME_CANAL }
 import { formatarData, formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { Campo, FormAcao } from "@/components/form-acao";
+import { AcoesPagamento } from "../../reservas/acoes-pagamento";
 import { adicionarViagemAntiga, apagarViagemAntiga, editarCliente, registrarAtendimento } from "../actions";
 import { concluirItem } from "../../agenda/actions";
 import { JuntarCom } from "./juntar-com";
@@ -181,10 +182,13 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     <p className="text-xs text-slate-500">Reserva no site {r.codigo} · {r.passageiros.length} passageiro(s) · {formatarMoeda(r.total)}{r.contratante.cliente_id !== c.id ? ` · acompanhante de ${r.contratante.nome}` : ""}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {r.comprovanteUrl ? <a href={r.comprovanteUrl} target="_blank" rel="noopener noreferrer" title={r.comprovanteLeitura || undefined} className={`text-xs font-semibold hover:underline ${r.leituraTom === "alerta" ? "text-red-700" : "text-primaria"}`}>Comprovante{r.leituraTom === "ok" ? " ✓" : r.leituraTom === "alerta" ? " ⚠" : ""}</a> : null}
+                    {r.comprovanteCrmUrl || r.comprovanteUrl ? <a href={r.comprovanteCrmUrl || r.comprovanteUrl} target="_blank" rel="noopener noreferrer" title={r.comprovanteLeitura || undefined} className={`text-xs font-semibold hover:underline ${r.leituraTom === "alerta" ? "text-red-700" : "text-primaria"}`}>Comprovante{r.leituraTom === "ok" ? " ✓" : r.leituraTom === "alerta" ? " ⚠" : ""}</a> : null}
                     {r.contratoUrl ? <a href={r.contratoUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primaria hover:underline">Contrato</a> : null}
                     <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                   </div>
+                  {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(r.status) ? (
+                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} /></div>
+                  ) : null}
                   {r.menores.length ? (
                     <div className="w-full pt-1">
                       <MenoresReserva menores={r.menores} codigo={r.codigo} destino={r.destino} />

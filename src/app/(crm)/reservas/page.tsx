@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Baby, Bus, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
+import { Baby, Bus, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
 import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
-import { agruparViagens, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA, textoPrazoQuitar } from "@/lib/reservas";
+import { agruparViagens, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA, textoPrazoQuitar, type Reserva } from "@/lib/reservas";
 import { formatarData, formatarMoeda } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
+import { AcoesPagamento } from "./acoes-pagamento";
 
 export const metadata: Metadata = { title: getModulo("reservas").titulo };
 
@@ -30,6 +31,9 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
     (r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel) && (!soMenores || r.menores.length > 0),
   );
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
+  const resolver = todas
+    .filter((r) => (r.status === "Prazo vencido" || r.status === "Aguardando sinal") && (!viagemSel || r.viagemId === viagemSel))
+    .sort((a, b) => (a.status === b.status ? 0 : a.status === "Prazo vencido" ? -1 : 1));
   const alertas = ativas.filter((r) => r.leituraTom === "alerta");
   const aQuitar = todas.filter((r) => r.status === "Sinal pago" && r.restante > 0).sort((a, b) => (a.diasParaQuitar ?? 9999) - (b.diasParaQuitar ?? 9999));
   const menoresAtivos = ativas.flatMap((r) => r.menores);
@@ -84,6 +88,38 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         ))}
       </section>
 
+      {resolver.length ? (
+        <section className="cartao mb-6 p-5" aria-label="Pagamentos para resolver">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-500">
+            <CircleDollarSign className="size-4 text-amber-600" aria-hidden /> Pagamentos para resolver
+            <span className="font-normal normal-case text-slate-400">· {resolver.length} {resolver.length === 1 ? "reserva" : "reservas"}{viagemSel ? " nesta viagem" : ""}</span>
+          </h2>
+          <p className="mb-3 mt-0.5 text-xs text-slate-400">
+            Prazo vencido e aguardando sinal. Anexe o comprovante que chegou no WhatsApp ou marque como pago aqui mesmo. Quem manda o comprovante pelo site continua caindo aqui sozinho.
+          </p>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {resolver.map((r) => (
+              <li key={r.codigo} className={clsx("rounded-xl p-3 ring-1", r.status === "Prazo vencido" ? "bg-red-50/40 ring-red-200" : "bg-amber-50/40 ring-amber-200")}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900">{r.contratante.nome}</p>
+                    <p className="text-xs text-slate-500">
+                      <Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo}</Link> · {r.destino} {r.dataViagem} · {formatarMoeda(r.total)}
+                    </p>
+                  </div>
+                  <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
+                </div>
+                {r.comprovanteLeitura ? (
+                  <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
+                ) : null}
+                <div className="mt-1.5 flex flex-wrap gap-x-3"><LinksComprovante r={r} vazio /></div>
+                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {aQuitar.length ? (
         <section className="cartao mb-6 p-5" aria-labelledby="t-quitar">
           <h2 id="t-quitar" className="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-500">Prazo para terminar de pagar</h2>
@@ -100,6 +136,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <span className="font-semibold text-slate-800">{formatarMoeda(r.restante)}</span>
                     <span className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}{r.quitarAteData ? ` · até ${formatarData(r.quitarAteData)}` : ""}</span>
                   </span>
+                  <div className="flex w-full flex-wrap items-center gap-x-3"><LinksComprovante r={r} /></div>
+                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} /></div>
                 </li>
               );
             })}
@@ -239,17 +277,14 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                         </p>
                       ) : null}
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                        {r.comprovanteUrl ? (
-                          <a href={r.comprovanteUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
-                            <Receipt className="size-3.5" aria-hidden /> Comprovante
-                          </a>
-                        ) : null}
+                        <LinksComprovante r={r} />
                         {r.contratoUrl ? (
                           <a href={r.contratoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
                             <FileCheck2 className="size-3.5" aria-hidden /> Contrato assinado
                           </a>
                         ) : null}
                       </div>
+                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} />
                     </td>
                     <td className="px-5 py-3 text-right">
                       {wa ? (
@@ -276,6 +311,24 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
           </table>
         </div>
       </div>
+    </>
+  );
+}
+
+function LinksComprovante({ r, vazio }: { r: Reserva; vazio?: boolean }) {
+  if (!r.comprovanteCrmUrl && !r.comprovanteUrl) return vazio ? <span className="text-xs text-slate-400">Sem comprovante ainda.</span> : null;
+  return (
+    <>
+      {r.comprovanteCrmUrl ? (
+        <a href={r.comprovanteCrmUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
+          <Receipt className="size-3.5" aria-hidden /> Ver comprovante{r.comprovantesCrm > 1 ? ` (último de ${r.comprovantesCrm})` : ""}
+        </a>
+      ) : null}
+      {r.comprovanteUrl ? (
+        <a href={r.comprovanteUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
+          <Receipt className="size-3.5" aria-hidden /> {r.comprovanteCrmUrl ? "Drive" : "Ver comprovante (Drive)"}
+        </a>
+      ) : null}
     </>
   );
 }
