@@ -93,3 +93,12 @@ describe("parte pelo valor lido", () => {
     expect(partePeloValor([], 115, 230, false)).toBeNull();
   });
 });
+
+import { leituraAtual } from "@/lib/comprovante";
+describe("leitura atual", () => {
+  it("aviso antigo de parte errada some quando o valor é o total", () => {
+    expect(leituraAtual({ leitura: "⚠ enviado como sinal", valor: 230 }, "Pago", 115, 230)).toMatch(/^✓ R\$\s?230,00 confere com o valor total/);
+    expect(leituraAtual({ leitura: "x", valor: 50 }, "Prazo vencido", 115, 230)).toMatch(/^⚠/);
+    expect(leituraAtual({ leitura: "Lendo", valor: null }, "Pago", 115, 230)).toBe("Lendo");
+  });
+});

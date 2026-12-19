@@ -77,3 +77,15 @@ export function partePeloValor(valores: number[], sinal: number, total: number, 
   const parte: Parte = sinalPago ? "restante" : "sinal";
   return valores.some((v) => igual(v, valorDaParte(parte, sinal, total))) ? parte : null;
 }
+
+/**
+ * Texto da leitura do último comprovante para a lista: com o valor lido, refaz a conferência
+ * pelo valor (sinal, restante ou total), de acordo com a situação atual da reserva.
+ */
+export function leituraAtual(item: { leitura?: string; valor?: number | null } | undefined, status: string, sinal: number, total: number): string {
+  if (!item) return "";
+  if (item.valor == null || !(total > 0)) return String(item.leitura ?? "");
+  const sinalPago = status === "Sinal pago" || status === "Pago";
+  const parte = partePeloValor([item.valor], sinal, total, sinalPago) ?? partePeloValor([item.valor], sinal, total, !sinalPago);
+  return parte ? conferirValor([item.valor], sinal, total, parte).texto : conferirValor([item.valor], sinal, total).texto;
+}
