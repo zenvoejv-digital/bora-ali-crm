@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Baby, Bus, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
+import { Baby, Bus, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
 import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
-import { agruparViagens, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA, textoPrazoQuitar, type Reserva } from "@/lib/reservas";
+import { agruparViagens, COR_ABA, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA, textoPrazoQuitar, type Reserva } from "@/lib/reservas";
 import { formatarData, formatarMoeda } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
@@ -32,6 +32,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
     (r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel) && (!soMenores || r.menores.length > 0),
   );
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
+  // com uma situação escolhida, os quadros de cima ficam fechados para a lista aparecer logo
+  const filtrando = !!statusSel || soMenores;
   const resolver = todas
     .filter((r) => (r.status === "Prazo vencido" || r.status === "Aguardando sinal" || r.decidir === "gestor") && (!viagemSel || r.viagemId === viagemSel))
     .sort((a, b) => Number(b.decidir === "gestor") - Number(a.decidir === "gestor") || (a.status === b.status ? 0 : a.status === "Prazo vencido" ? -1 : 1));
@@ -47,7 +49,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
     if (q.status) p.set("status", q.status);
     if (q.menores ?? soMenores) p.set("menores", "1");
     const s = p.toString();
-    return s ? `/reservas?${s}` : "/reservas";
+    // vai direto para a lista filtrada (não volta para o topo da página)
+    return `${s ? `/reservas?${s}` : "/reservas"}#lista`;
   };
 
   return (
@@ -89,12 +92,61 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         ))}
       </section>
 
+      <div id="filtros" className="sticky top-0 z-20 mb-6 space-y-2 rounded-2xl bg-white/95 p-3 shadow-sm ring-1 ring-slate-200 backdrop-blur">
+      <nav aria-label="Filtrar por situação" className="flex gap-1.5 overflow-x-auto pb-1">
+        {["", ...STATUS_RESERVA].map((s) => (
+          <Link
+            key={s || "todas"}
+            href={link({ viagem: viagemSel, status: s })}
+            aria-current={statusSel === s ? "page" : undefined}
+            className={clsx(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition",
+              statusSel === s ? COR_ABA[s].ativa : COR_ABA[s].inativa,
+            )}
+          >
+            {s ? <span className={clsx("size-2 rounded-full", statusSel === s ? "bg-white" : COR_ABA[s].ponto)} aria-hidden /> : null}
+            {s || "Todas"}
+            <span className={clsx("text-xs font-semibold", statusSel === s ? "text-white/85" : "opacity-70")}>
+              {(s ? todas.filter((r) => r.status === s) : todas).filter((r) => (!viagemSel || r.viagemId === viagemSel) && (!soMenores || r.menores.length > 0)).length}
+            </span>
+          </Link>
+        ))}
+        <Link
+          href={link({ viagem: viagemSel, status: statusSel, menores: !soMenores })}
+          aria-pressed={soMenores}
+          className={clsx(
+            "ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition",
+            soMenores ? "bg-orange-600 text-white" : "bg-orange-50 text-orange-800 ring-1 ring-orange-200 hover:bg-orange-100",
+          )}
+        >
+          <Baby className="size-4" aria-hidden /> Com menores
+          <span className={clsx("text-xs", soMenores ? "text-white/80" : "text-orange-600")}>
+            {todas.filter((r) => r.menores.length && (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel)).length}
+          </span>
+        </Link>
+      </nav>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          <span className="text-slate-400">Ir para:</span>
+          {resolver.length ? <a href="#resolver" className="font-semibold text-amber-700 hover:underline">Pagamentos para resolver ({resolver.length})</a> : null}
+          {aQuitar.length ? <a href="#quitar" className="font-semibold text-sky-700 hover:underline">Prazo para quitar ({aQuitar.length})</a> : null}
+          <a href="#viagens" className="font-semibold text-slate-600 hover:underline">Viagens ({viagens.length})</a>
+          <a href="#lista" className="font-semibold text-primaria hover:underline">Lista ({lista.length})</a>
+          {viagemSel ? (
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-primaria/10 px-2.5 py-0.5 font-medium text-primaria">
+              Viagem: {viagens.find((v) => v.id === viagemSel)?.destino ?? viagemSel}
+              <Link href={link({ status: statusSel })} className="font-bold hover:underline" aria-label="Tirar o filtro de viagem">×</Link>
+            </span>
+          ) : null}
+        </div>
+      </div>
+
       {resolver.length ? (
-        <section className="cartao mb-6 p-5" aria-label="Pagamentos para resolver">
-          <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <details id="resolver" open={!filtrando} className="cartao group mb-6 scroll-mt-36 border-l-4 border-l-amber-400 p-5" aria-label="Pagamentos para resolver">
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-600">
+            <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden />
             <CircleDollarSign className="size-4 text-amber-600" aria-hidden /> Pagamentos para resolver
             <span className="font-normal normal-case text-slate-400">· {resolver.length} {resolver.length === 1 ? "reserva" : "reservas"}{viagemSel ? " nesta viagem" : ""}</span>
-          </h2>
+          </summary>
           <p className="mb-3 mt-0.5 text-xs text-slate-400">
             Prazo vencido, aguardando sinal e comprovantes para você decidir. Ao anexar (aqui ou o cliente pelo site), o valor é lido: se for o sinal ou a viagem toda, a situação muda sozinha. Se não bater, a reserva fica em andamento e você escolhe: pago, novo prazo ou perdida.
           </p>
@@ -118,13 +170,16 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       ) : null}
 
       {aQuitar.length ? (
-        <section className="cartao mb-6 p-5" aria-labelledby="t-quitar">
-          <h2 id="t-quitar" className="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-500">Prazo para terminar de pagar</h2>
-          <p className="mb-3 text-xs text-slate-400">Reservas com o sinal pago, da que vence primeiro. Quem não quitar até a data é cancelado sozinho.</p>
+        <details id="quitar" open={!filtrando} className="cartao group mb-6 scroll-mt-36 border-l-4 border-l-sky-500 p-5" aria-labelledby="t-quitar">
+          <summary id="t-quitar" className="mb-1 flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-600">
+            <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden /> Prazo para terminar de pagar
+            <span className="font-normal normal-case text-slate-400">· {aQuitar.length} · {formatarMoeda(aQuitar.reduce((t, r) => t + r.restante, 0))} a receber</span>
+          </summary>
+          <p className="mb-3 text-xs text-slate-400">Reservas com o sinal pago, da que vence primeiro. Quem não quitar até a data fica com prazo vencido para você decidir.</p>
           <ul className="divide-y divide-slate-100">
             {aQuitar.map((r) => {
               const pz = textoPrazoQuitar(r.diasParaQuitar);
@@ -143,11 +198,14 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
               );
             })}
           </ul>
-        </section>
+        </details>
       ) : null}
 
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Próximas viagens</h2>
-      <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <details id="viagens" open className="group mb-6 scroll-mt-36">
+      <summary className="mb-3 flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-500">
+        <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden /> Próximas viagens <span className="font-normal normal-case text-slate-400">· toque numa viagem para ver só as reservas dela</span>
+      </summary>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {viagens.map((v) => (
           <Link
             key={v.id}
@@ -177,38 +235,14 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         ))}
         {viagens.length === 0 ? <p className="text-sm text-slate-400">Nenhuma viagem com reserva ainda.</p> : null}
       </div>
+      </details>
 
-      <nav aria-label="Filtrar por situação" className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
-        {["", ...STATUS_RESERVA].map((s) => (
-          <Link
-            key={s || "todas"}
-            href={link({ viagem: viagemSel, status: s })}
-            aria-current={statusSel === s ? "page" : undefined}
-            className={clsx(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition",
-              statusSel === s ? "bg-primaria text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50",
-            )}
-          >
-            {s || "Todas"}
-            <span className={clsx("text-xs", statusSel === s ? "text-white/80" : "text-slate-400")}>
-              {(s ? todas.filter((r) => r.status === s) : todas).filter((r) => (!viagemSel || r.viagemId === viagemSel) && (!soMenores || r.menores.length > 0)).length}
-            </span>
-          </Link>
-        ))}
-        <Link
-          href={link({ viagem: viagemSel, status: statusSel, menores: !soMenores })}
-          aria-pressed={soMenores}
-          className={clsx(
-            "ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition",
-            soMenores ? "bg-orange-600 text-white" : "bg-orange-50 text-orange-800 ring-1 ring-orange-200 hover:bg-orange-100",
-          )}
-        >
-          <Baby className="size-4" aria-hidden /> Com menores
-          <span className={clsx("text-xs", soMenores ? "text-white/80" : "text-orange-600")}>
-            {todas.filter((r) => r.menores.length && (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel)).length}
-          </span>
-        </Link>
-      </nav>
+      <h2 id="lista" className="mb-3 flex scroll-mt-36 items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-600">
+        <span className={clsx("h-4 w-1.5 rounded-full", COR_ABA[statusSel]?.ponto ?? "bg-primaria")} aria-hidden />
+        Reservas{statusSel ? ` · ${statusSel}` : ""}{soMenores ? " · com menores" : ""}{viagemSel ? ` · ${viagens.find((v) => v.id === viagemSel)?.destino ?? ""}` : ""}
+        <span className="font-normal normal-case text-slate-400">({lista.length})</span>
+      </h2>
+
 
       <div className="cartao overflow-hidden">
         <div className="overflow-x-auto">
@@ -231,7 +265,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                 const tudoCerto = /Tudo certo/.test(r.oQueFazer);
                 return (
                   <Fragment key={r.codigo}>
-                  <tr className={clsx("align-top hover:bg-slate-50/60", r.menores.length && "border-b-0")}>
+                  <tr className={clsx("border-l-4 align-top hover:bg-slate-50/60", COR_ABA[r.status]?.borda ?? "border-l-slate-200", r.menores.length && "border-b-0")}>
                     <td className="px-5 py-3">
                       <p className="font-semibold text-slate-900">{c.nome}</p>
                       {r.menores.some((m) => m.ehContratante) ? <SeloMenor idade={r.menores.find((m) => m.ehContratante)!.idadeNaViagem} className="mt-0.5" /> : null}

@@ -83,6 +83,16 @@ export type Viagem = {
 export const STATUS_RESERVA = ["Aguardando sinal", "Sinal pago", "Pago", "Prazo vencido", "Cancelada"] as const;
 export const SEM_VAGA = ["Cancelada", "Prazo vencido"];
 
+/** Cores de cada situação nos filtros e na borda das linhas (uma cor por aba). */
+export const COR_ABA: Record<string, { ativa: string; inativa: string; borda: string; ponto: string }> = {
+  "": { ativa: "bg-primaria text-white", inativa: "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50", borda: "border-l-slate-200", ponto: "bg-primaria" },
+  "Aguardando sinal": { ativa: "bg-amber-500 text-white", inativa: "bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100", borda: "border-l-amber-400", ponto: "bg-amber-400" },
+  "Sinal pago": { ativa: "bg-sky-600 text-white", inativa: "bg-sky-50 text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100", borda: "border-l-sky-500", ponto: "bg-sky-500" },
+  Pago: { ativa: "bg-emerald-600 text-white", inativa: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100", borda: "border-l-emerald-500", ponto: "bg-emerald-500" },
+  "Prazo vencido": { ativa: "bg-red-600 text-white", inativa: "bg-red-50 text-red-800 ring-1 ring-red-200 hover:bg-red-100", borda: "border-l-red-500", ponto: "bg-red-500" },
+  Cancelada: { ativa: "bg-slate-600 text-white", inativa: "bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-200", borda: "border-l-slate-400", ponto: "bg-slate-400" },
+};
+
 export function corStatus(status: string): string {
   switch (status) {
     case "Pago":
@@ -92,7 +102,7 @@ export function corStatus(status: string): string {
     case "Aguardando sinal":
       return "bg-amber-100 text-amber-800";
     case "Prazo vencido":
-      return "bg-orange-100 text-orange-800";
+      return "bg-red-100 text-red-800";
     case "Cancelada":
       return "bg-slate-200 text-slate-600";
     default:
