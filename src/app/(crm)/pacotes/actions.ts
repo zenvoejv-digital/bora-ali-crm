@@ -49,7 +49,6 @@ const viagemSchema = z
     embarques: z.string().optional().transform((v) => normalizarEmbarques((v ?? "").split(/\n/).map((x) => x.trim()).filter(Boolean)).slice(0, 20)),
     criancas_isenta_ate: inteiro(0, 17),
     criancas_faixas_texto: z.string().max(1000).optional(),
-    criancas_aviso: texto(300),
     fotos: z.string().optional().transform((v) => (v ?? "").split("\n").map((x) => x.trim()).filter((u) => /^https:\/\/\S+$/i.test(u)).slice(0, 5)),
     descricao: texto(4000),
     inclusos: texto(1000),

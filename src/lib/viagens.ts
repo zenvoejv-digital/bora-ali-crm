@@ -144,8 +144,9 @@ export function paraSite(v: ViagemAgenda): ViagemSite {
   o.dataIda = v.data_ida;
   if (v.data_volta && v.data_volta !== v.data_ida) o.dataVolta = v.data_volta;
   const faixas = Array.isArray(v.criancas_faixas) ? v.criancas_faixas : [];
-  if (v.criancas_isenta_ate != null || faixas.length || v.criancas_aviso) {
-    o.criancas = { isentaAte: v.criancas_isenta_ate, faixas, aviso: v.criancas_aviso ?? "" };
+  // o aviso de criança saiu do CRM (18/12): o site mostra só a idade que não paga e os preços por idade
+  if (v.criancas_isenta_ate != null || faixas.length) {
+    o.criancas = { isentaAte: v.criancas_isenta_ate, faixas, aviso: "" };
   }
   return o;
 }

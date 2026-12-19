@@ -228,7 +228,6 @@ export function FormViagem({ viagem }: { viagem?: ViagemAgenda }) {
         <Campo rotulo="Não paga até (anos)" dica="Vazio = regra geral do site.">
           <input name="criancas_isenta_ate" type="number" min={0} max={17} className="campo" defaultValue={viagem?.criancas_isenta_ate ?? ""} />
         </Campo>
-        <Campo rotulo="Aviso para criança"><input name="criancas_aviso" maxLength={300} className="campo" defaultValue={viagem?.criancas_aviso ?? ""} /></Campo>
         <div className="sm:col-span-2">
           <Campo rotulo="Preço de criança por idade" dica='Uma faixa por linha. Ex.: "5 a 7 anos: 199,99" ou "8 a 11 anos: 50%".'>
             <textarea name="criancas_faixas_texto" rows={3} className="campo" defaultValue={escreverFaixas(viagem?.criancas_faixas ?? [])} />
