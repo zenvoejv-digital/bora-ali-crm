@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chaveDaReserva, linhasDaReserva, viagemDa, type ComprovanteGuardado } from "@/lib/reserva-servidor";
 import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, quitarAte } from "@/lib/contrato";
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
-import { linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
+import { destinatario, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
 import { prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
@@ -55,7 +55,8 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
   const linkCt = k ? linkContratoSite(codigo, k) : "";
   const conf = pago ? mensagemConfirmacao(linhas, k) : null;
   const menores = autorizacoesDaReserva(linhas, dia);
-  const tel = telWa(d.Telefone);
+  const para = destinatario(c);
+  const tel = para.tel;
   const q = (extra = "") => `c=${encodeURIComponent(codigo)}&k=${encodeURIComponent(k)}${extra}`;
 
   return (

@@ -9,10 +9,10 @@ import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
 import { agruparViagens, COR_ABA, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA, textoPrazoQuitar, type Reserva } from "@/lib/reservas";
 import { formatarData, formatarMoeda } from "@/lib/formato";
-import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
+import { primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
 import { AcoesPagamento } from "./acoes-pagamento";
-import { linkEnviarContrato } from "@/lib/mensagens-reserva";
+import { destinatario, linkEnviarContrato, linkWa } from "@/lib/mensagens-reserva";
 
 export const metadata: Metadata = { title: getModulo("reservas").titulo };
 
@@ -28,8 +28,11 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   const viagemSel = typeof params.viagem === "string" ? params.viagem : "";
   const statusSel = typeof params.status === "string" && (STATUS_RESERVA as readonly string[]).includes(params.status) ? params.status : "";
   const soMenores = params.menores === "1";
+  // aba de menores: só os que viajam como acompanhantes, junto do contratante responsável
+  // (menor viajando sozinho com autorização é tratado como reserva normal, com tudo indo para o responsável)
+  const comAcompanhantes = (r: Reserva) => r.menores.some((m) => !m.ehContratante);
   const lista = todas.filter(
-    (r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel) && (!soMenores || r.menores.length > 0),
+    (r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel) && (!soMenores || comAcompanhantes(r)),
   );
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
   // com uma situação escolhida, os quadros de cima ficam fechados para a lista aparecer logo
@@ -107,7 +110,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
             {s ? <span className={clsx("size-2 rounded-full", statusSel === s ? "bg-white" : COR_ABA[s].ponto)} aria-hidden /> : null}
             {s || "Todas"}
             <span className={clsx("text-xs font-semibold", statusSel === s ? "text-white/85" : "opacity-70")}>
-              {(s ? todas.filter((r) => r.status === s) : todas).filter((r) => (!viagemSel || r.viagemId === viagemSel) && (!soMenores || r.menores.length > 0)).length}
+              {(s ? todas.filter((r) => r.status === s) : todas).filter((r) => (!viagemSel || r.viagemId === viagemSel) && (!soMenores || comAcompanhantes(r))).length}
             </span>
           </Link>
         ))}
@@ -119,9 +122,9 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
             soMenores ? "bg-orange-600 text-white" : "bg-orange-50 text-orange-800 ring-1 ring-orange-200 hover:bg-orange-100",
           )}
         >
-          <Baby className="size-4" aria-hidden /> Com menores
+          <Baby className="size-4" aria-hidden /> Menores com responsável
           <span className={clsx("text-xs", soMenores ? "text-white/80" : "text-orange-600")}>
-            {todas.filter((r) => r.menores.length && (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel)).length}
+            {todas.filter((r) => comAcompanhantes(r) && (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel)).length}
           </span>
         </Link>
       </nav>
@@ -166,7 +169,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                   <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
                 ) : null}
                 <div className="mt-1.5 flex flex-wrap gap-x-3"><LinksComprovante r={r} vazio /></div>
-                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} />
+                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} />
               </li>
             ))}
           </ul>
@@ -193,7 +196,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <span className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}{r.quitarAteData ? ` · até ${formatarData(r.quitarAteData)}` : ""}</span>
                   </span>
                   <div className="flex w-full flex-wrap items-center gap-x-3"><LinksComprovante r={r} /></div>
-                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} /></div>
+                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} /></div>
                 </li>
               );
             })}
@@ -239,11 +242,44 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
 
       <h2 id="lista" className="mb-3 flex scroll-mt-36 items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-600">
         <span className={clsx("h-4 w-1.5 rounded-full", COR_ABA[statusSel]?.ponto ?? "bg-primaria")} aria-hidden />
-        Reservas{statusSel ? ` · ${statusSel}` : ""}{soMenores ? " · com menores" : ""}{viagemSel ? ` · ${viagens.find((v) => v.id === viagemSel)?.destino ?? ""}` : ""}
+        Reservas{statusSel ? ` · ${statusSel}` : ""}{soMenores ? " · menores com o responsável" : ""}{viagemSel ? ` · ${viagens.find((v) => v.id === viagemSel)?.destino ?? ""}` : ""}
         <span className="font-normal normal-case text-slate-400">({lista.length})</span>
       </h2>
 
 
+      {soMenores ? (
+        <div className="grid gap-4">
+          {lista.map((r) => {
+            const c = r.contratante;
+            const para = destinatario(c);
+            const menores = r.menores.filter((m) => !m.ehContratante);
+            const wa = para.tel ? linkWa(para.tel, `Olá, ${primeiroNome(para.nome)}! Aqui é da Bora Ali Excursões, sobre a reserva ${r.codigo} para ${r.destino} (${r.dataViagem}).`) : null;
+            return (
+              <section key={r.codigo} className={clsx("cartao border-l-4 p-4", COR_ABA[r.status]?.borda ?? "border-l-slate-200")} aria-label={`Reserva ${r.codigo}`}>
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Contratante responsável</p>
+                    <p className="font-semibold text-slate-900">{c.nome}</p>
+                    <p className="text-xs text-slate-500">
+                      <Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo}</Link> · {r.destino} {r.dataViagem} · {menores.length} menor{menores.length === 1 ? "" : "es"} com ele(a)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
+                    {wa ? (
+                      <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                        <MessageCircle className="size-3.5" aria-hidden /> WhatsApp
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+                <MenoresReserva menores={menores} codigo={r.codigo} destino={r.destino} />
+              </section>
+            );
+          })}
+          {lista.length === 0 ? <p className="cartao px-5 py-12 text-center text-slate-400">Nenhum menor acompanhante com esse filtro.</p> : null}
+        </div>
+      ) : (
       <div className="cartao overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -261,7 +297,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
             <tbody className="divide-y divide-slate-100">
               {lista.map((r) => {
                 const c = r.contratante;
-                const wa = linkWhatsApp(c.telefone, `Olá, ${primeiroNome(c.nome)}! Aqui é da Bora Ali Excursões, sobre a sua reserva ${r.codigo} para ${r.destino} (${r.dataViagem}).`);
+                const para = destinatario(c);
+                const wa = para.tel ? linkWa(para.tel, `Olá, ${primeiroNome(para.nome)}! Aqui é da Bora Ali Excursões, sobre a ${para.menor ? `reserva de ${primeiroNome(para.menor)}` : "sua reserva"} ${r.codigo} para ${r.destino} (${r.dataViagem}).`) : null;
                 const tudoCerto = /Tudo certo/.test(r.oQueFazer);
                 return (
                   <Fragment key={r.codigo}>
@@ -269,6 +306,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <td className="px-5 py-3">
                       <p className="font-semibold text-slate-900">{c.nome}</p>
                       {r.menores.some((m) => m.ehContratante) ? <SeloMenor idade={r.menores.find((m) => m.ehContratante)!.idadeNaViagem} className="mt-0.5" /> : null}
+                      {para.menor ? <p className="mt-0.5 text-xs text-orange-800">Responsável: <b>{para.nome}</b> · contrato e mensagens vão para ele(a)</p> : null}
                       <p className="text-xs text-slate-500"><Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo} · abrir reserva</Link> · {formatarData(r.recebidoEm)}</p>
                       {c.cliente_id ? (
                         <Link href={`/clientes/${c.cliente_id}`} className="text-xs font-medium text-primaria hover:underline">Ficha do cliente</Link>
@@ -319,7 +357,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                           </a>
                         ) : null}
                       </div>
-                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} />
+                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} />
                     </td>
                     <td className="px-5 py-3 text-right">
                       {wa ? (
@@ -346,6 +384,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
           </table>
         </div>
       </div>
+      )}
     </>
   );
 }

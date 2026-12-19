@@ -124,3 +124,14 @@ describe("cartão com juros", () => {
     expect(partePeloValor([700], 230, 460, false, true)).toBeNull();
   });
 });
+
+import { destinatario } from "@/lib/mensagens-reserva";
+describe("destinatário das mensagens", () => {
+  it("menor viajando sozinho: vai para o responsável", () => {
+    const d = { Nome: "Helena Santos", Telefone: "(11) 91111-1111", "Autorização do menor": "Menor (16 anos na viagem): ok", "Responsável (nome)": "Jose Carlos", "Responsável (telefone)": "(11) 97401-6990" };
+    expect(destinatario({ nome: "Helena Santos", dados: d })).toEqual({ nome: "Jose Carlos", tel: "5511974016990", menor: "Helena Santos" });
+  });
+  it("adulto: vai para o contratante", () => {
+    expect(destinatario({ nome: "Ana", dados: { Nome: "Ana Souza", Telefone: "11 98888-7777" } })).toEqual({ nome: "Ana Souza", tel: "5511988887777", menor: "" });
+  });
+});

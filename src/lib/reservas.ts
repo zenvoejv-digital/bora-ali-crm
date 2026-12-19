@@ -61,6 +61,8 @@ export type Reserva = {
   /** comprovante cujo valor não bateu com o sinal, o restante nem o total: "gestor" decide */
   decidir: "" | "lendo" | "gestor";
   decidirTexto: string;
+  /** quando o gestor mandou o contrato pelo WhatsApp (o botão fica travado por 2 horas) */
+  contratoEnviadoEm: string;
   /** comprovantes guardados no CRM (enviados no site ou anexados pela equipe) */
   comprovantesCrm: number;
   /** abre o último comprovante guardado no CRM (só a equipe) */
@@ -202,6 +204,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       comprovantesCrm: doCrm.length,
       decidir: c.status !== "Pago" && c.status !== "Cancelada" && texto(d, "_crm_decidir") === "gestor" ? "gestor" : "",
       decidirTexto: texto(d, "_crm_decidir_texto"),
+      contratoEnviadoEm: texto(d, "_crm_contrato_enviado_em"),
       comprovanteCrmUrl: doCrm.length ? `/documento/comprovante?c=${encodeURIComponent(codigo)}` : "",
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
       menores: menoresDaReserva(g),

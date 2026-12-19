@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { CalendarClock, CircleCheck, FileSignature, Paperclip, Trash2 } from "lucide-react";
-import { anexarComprovante, darNovoPrazo, marcarPerdida, mudarStatusReserva } from "./actions";
+import { anexarComprovante, darNovoPrazo, marcarPerdida, mudarStatusReserva, registrarEnvioContrato } from "./actions";
 
 type Props = {
   codigo: string;
@@ -13,6 +13,8 @@ type Props = {
   decidirTexto?: string;
   /** WhatsApp com a confirmação e o contrato para assinar (vazio: já assinou ou ainda não pagou) */
   enviarContrato?: string;
+  /** quando o contrato foi mandado pela última vez (ISO) */
+  contratoEnviadoEm?: string;
 };
 
 function hojeISO() {
@@ -23,7 +25,7 @@ function hojeISO() {
  * Anexar o comprovante, marcar como pago, dar novo prazo ou excluir como perdida, direto da lista.
  * O envio do comprovante pelo site continua igual.
  */
-export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "" }: Props) {
+export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "" }: Props) {
   const [estado, enviar, enviando] = useActionState(anexarComprovante, null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [salvando, iniciar] = useTransition();
@@ -105,11 +107,7 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
             <CircleCheck className="size-3.5" aria-hidden /> Quitou: Pago
           </button>
         ) : null}
-        {enviarContrato ? (
-          <a href={enviarContrato} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-primaria px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90">
-            <FileSignature className="size-3.5" aria-hidden /> Enviar contrato
-          </a>
-        ) : null}
+        {enviarContrato ? <BotaoContrato codigo={codigo} link={enviarContrato} enviadoEm={contratoEnviadoEm} /> : null}
         {podeMudar && temPrazo ? (
           <button type="button" disabled={salvando} onClick={() => setAbrirPrazo((v) => !v)} aria-expanded={abrirPrazo} className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-60">
             <CalendarClock className="size-3.5" aria-hidden /> {vencida ? "Novo prazo" : "Mudar prazo"}
@@ -142,5 +140,43 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
       {estado ? <p role="status" className={`text-[11px] ${estado.ok ? "text-emerald-700" : "text-red-700"}`}>{estado.mensagem}</p> : null}
       {msg ? <p role="status" className={`text-[11px] ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.t}</p> : null}
     </div>
+  );
+}
+
+const TRAVA_CONTRATO_MS = 2 * 60 * 60 * 1000;
+const hora = (ms: number) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+
+/** Manda o contrato pelo WhatsApp e trava o botão por 2 horas (se não chegar, libera para reenviar). */
+function BotaoContrato({ codigo, link, enviadoEm }: { codigo: string; link: string; enviadoEm: string }) {
+  const [em, setEm] = useState(() => Date.parse(enviadoEm) || 0);
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    if (!em) return;
+    const t = setInterval(() => setAgora(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, [em]);
+  const libera = em + TRAVA_CONTRATO_MS;
+  if (em && agora < libera) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-500" title={`Se o contrato não chegou, o botão volta às ${hora(libera)} para mandar de novo.`}>
+        <FileSignature className="size-3.5" aria-hidden /> Contrato enviado às {hora(em)} · reenviar às {hora(libera)}
+      </span>
+    );
+  }
+  return (
+    <a
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => {
+        const t = Date.now();
+        setEm(t);
+        setAgora(t);
+        void registrarEnvioContrato(codigo);
+      }}
+      className="inline-flex items-center gap-1 rounded-lg bg-primaria px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+    >
+      <FileSignature className="size-3.5" aria-hidden /> {em ? "Reenviar contrato" : "Enviar contrato"}
+    </a>
   );
 }

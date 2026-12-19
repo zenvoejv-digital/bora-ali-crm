@@ -143,3 +143,19 @@ export async function marcarPerdida(codigo: string): Promise<{ ok: boolean; mens
   revalidarReserva(codigo);
   return r;
 }
+
+/** Gestor mandou o contrato pelo WhatsApp: guarda a hora (o botão fica travado por 2 horas, para não mandar duas vezes). */
+export async function registrarEnvioContrato(codigo: string): Promise<{ ok: boolean; em?: string }> {
+  await exigirModulo("reservas");
+  if (!CODIGO.test(codigo)) return { ok: false };
+  const supabase = await createClient();
+  const { data } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
+  if (!data?.length) return { ok: false };
+  const { admin, c } = await contratanteDe(codigo);
+  if (!c) return { ok: false };
+  const em = new Date().toISOString();
+  await anotar(admin, c.id, { _crm_contrato_enviado_em: em });
+  revalidatePath("/reservas");
+  revalidatePath(`/reservas/${codigo}`);
+  return { ok: true, em };
+}

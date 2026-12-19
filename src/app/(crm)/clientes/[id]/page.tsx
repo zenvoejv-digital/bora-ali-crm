@@ -188,7 +188,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                   </div>
                   {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(r.status) || linkEnviarContrato(r.status, r.passageiros) ? (
-                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} /></div>
+                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} /></div>
                   ) : null}
                   {r.menores.length ? (
                     <div className="w-full pt-1">

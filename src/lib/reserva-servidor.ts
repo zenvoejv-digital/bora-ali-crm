@@ -119,7 +119,8 @@ export async function textoDoComprovante(bytes: Uint8Array, tipo: string): Promi
   try {
     if (tipo === "application/pdf") {
       const { extractText, getDocumentProxy } = await import("unpdf");
-      const pdf = await getDocumentProxy(bytes);
+      // cópia: o leitor de PDF "transfere" o buffer e deixaria o arquivo original vazio
+      const pdf = await getDocumentProxy(new Uint8Array(bytes));
       const { text } = await extractText(pdf, { mergePages: true });
       return String(text ?? "");
     }
@@ -209,6 +210,7 @@ export async function excluirReservaPerdida(admin: Admin, codigo: string, por: s
 }
 
 export async function guardarArquivo(admin: Admin, caminho: string, bytes: Uint8Array, tipo: string) {
+  if (!bytes.byteLength) throw new Error("arquivo vazio");
   const { error } = await admin.storage.from(BUCKET).upload(caminho, bytes, { contentType: tipo, upsert: true });
   if (error) throw new Error(error.message);
 }
