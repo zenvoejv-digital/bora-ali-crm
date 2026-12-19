@@ -51,10 +51,12 @@ export type ItemAgenda = {
   responsavel_id: string;
   cliente: { id: number; nome: string; telefone: string | null } | null;
   responsavel: { nome: string } | null;
+  /** lembrete criado sozinho pelo CRM (cobrar restante, decidir prazo, conferir comprovante) */
+  chave: string | null;
 };
 
 const SELECT_AGENDA = `
-  id, titulo, descricao, quando, concluido_em, responsavel_id,
+  id, titulo, descricao, quando, concluido_em, responsavel_id, chave,
   cliente:clientes ( id, nome, telefone ),
   responsavel:crm_usuarios!agenda_itens_responsavel_id_fkey ( nome )
 `;

@@ -28,6 +28,15 @@ function Item({ i, feito }: { i: ItemAgenda; feito?: boolean }) {
           {i.cliente ? <> · <Link href={`/clientes/${i.cliente.id}`} className="font-medium text-primaria hover:underline">{i.cliente.nome}</Link></> : null}
         </p>
         {i.descricao ? <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{i.descricao}</p> : null}
+        {(() => {
+          const cod = /^(?:quitar|vencida|decidir):(BA-[A-Z0-9]+)/.exec(i.chave ?? "")?.[1];
+          return cod ? (
+            <p className="mt-1 text-xs">
+              <span className="mr-2 rounded-full bg-sky-50 px-2 py-0.5 font-medium text-sky-800">Criado pelo CRM · conclui sozinho quando resolver</span>
+              <Link href={`/reservas/${cod}`} className="font-semibold text-primaria hover:underline">Abrir reserva {cod}</Link>
+            </p>
+          ) : null;
+        })()}
       </div>
       <div className="flex items-center gap-1.5">
         {wa && !feito ? (

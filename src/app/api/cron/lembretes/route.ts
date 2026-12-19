@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarPush } from "@/lib/web-push";
 import { montarAvisos, montarAvisosQuitacao, type ItemVencido, type Pessoa } from "@/lib/push-lembretes";
 import { quitacoesProximas } from "@/lib/lembretes-servidor";
+import { sincronizarLembretesAutomaticos } from "@/lib/lembretes-automaticos";
 
 /** Compara sem vazar pelo tempo de resposta. */
 function iguais(a: string, b: string) {
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
   const chaves = { publica: config.push_vapid_publica, privada: config.push_vapid_privada, contato: "mailto:contato@boraaliexcursoes.com.br" };
 
   const agora = new Date();
+  // o que o sino avisa (e o que pede decisão) também vira lembrete na agenda da gestão
+  const auto = await sincronizarLembretesAutomaticos(admin, agora).catch(() => ({ criados: 0, concluidos: 0 }));
   const desde = new Date(agora.getTime() - 30 * 86400000).toISOString();
   const [itensR, pessoasR, inscR, enviadosR] = await Promise.all([
     admin
@@ -44,7 +47,7 @@ export async function POST(request: Request) {
   ]);
 
   const inscricoes = inscR.data ?? [];
-  if (!inscricoes.length) return NextResponse.json({ enviados: 0, motivo: "nenhum aparelho inscrito" });
+  if (!inscricoes.length) return NextResponse.json({ enviados: 0, motivo: "nenhum aparelho inscrito", agenda: auto });
 
   type Linha = { id: number; titulo: string; quando: string; responsavel_id: string; cliente: { nome: string } | null; responsavel: { nome: string } | null };
   const itens: ItemVencido[] = ((itensR.data ?? []) as unknown as Linha[]).map((l) => ({
