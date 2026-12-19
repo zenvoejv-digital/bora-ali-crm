@@ -67,3 +67,41 @@ export function linkEnviarContrato(status: string, linhas: LinhaReserva[]): stri
   const m = mensagemConfirmacao(linhas, k);
   return m?.tel ? linkWa(m.tel, m.texto) : "";
 }
+
+/** Marca trocada, na hora do clique, pelo prazo de 24 horas ("20/12 às 16:10"). */
+export const PRAZO_COBRANCA = "[[PRAZO]]";
+
+/** "20/12 às 16:10": daqui a 24 horas, no horário de Brasília. */
+export function prazo24h(agora = new Date()): string {
+  const f = new Date(agora.getTime() + 24 * 3600_000);
+  const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(f);
+  const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(f);
+  return `${dia} às ${hora}`;
+}
+
+/**
+ * Reserva vencida sem pagamento: cobra pelo WhatsApp (para o responsável, se o contratante for menor)
+ * o valor que falta para garantir a vaga, com o link do site para pagar e mandar o comprovante.
+ */
+export function linkCobrarVencida(status: string, linhas: LinhaReserva[]): string {
+  if (status !== "Prazo vencido") return "";
+  const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
+  if (!c) return "";
+  const d = c.dados as Record<string, unknown>;
+  const para = destinatario(c);
+  if (!para.tel) return "";
+  const total = numeroBr(d["Total da reserva"]) || numeroBr(c.total_reserva);
+  const sinal = numeroBr(d["Sinal (50%)"]);
+  const sinalPago = !!(d._crm_pago_em || String(d["Sinal pago em"] ?? ""));
+  const quitaJa = /^Valor total/.test(String(d["Pagar agora"] ?? ""));
+  const valor = sinalPago ? total - sinal : quitaJa || !sinal ? total : sinal;
+  const k = String(d._crm_k ?? "");
+  const reserva = `${c.codigo} · ${d.Destino ?? ""}${d.Data ? `, ${d.Data}` : ""}`;
+  const linkExtra = String(d["Link de pagamento"] ?? "").trim();
+  const texto =
+    `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA}. ${para.menor ? `Há uma reserva de ${primeiro(para.menor)}` : "Você tem uma reserva"} em aberto (${reserva}) com a gente, no valor de ${brl(valor)}. ` +
+    `Para ter ${para.menor ? "a vaga" : "sua vaga"}, finalize o pagamento em até 24 horas (até ${PRAZO_COBRANCA}) e envie o comprovante no site.` +
+    (k ? `\n\n💳 Link de pagamento (Pix) e envio do comprovante:\n${linkPagarSite(c.codigo, k)}` : "") +
+    (/^https:\/\//.test(linkExtra) ? `\n\nOu pague pelo link: ${linkExtra}` : "");
+  return linkWa(para.tel, texto);
+}

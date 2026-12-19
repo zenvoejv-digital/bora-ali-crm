@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { CalendarClock, CircleCheck, FileSignature, Paperclip, Trash2 } from "lucide-react";
+import { CalendarClock, CircleCheck, FileSignature, MessageCircle, Paperclip, Trash2 } from "lucide-react";
+import { PRAZO_COBRANCA, prazo24h } from "@/lib/mensagens-reserva";
 import { anexarComprovante, darNovoPrazo, marcarPerdida, mudarStatusReserva, registrarEnvioContrato } from "./actions";
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   enviarContrato?: string;
   /** quando o contrato foi mandado pela última vez (ISO) */
   contratoEnviadoEm?: string;
+  /** WhatsApp cobrando a reserva vencida (valor + link do site para mandar o comprovante) */
+  cobrarVencida?: string;
 };
 
 function hojeISO() {
@@ -25,7 +28,7 @@ function hojeISO() {
  * Anexar o comprovante, marcar como pago, dar novo prazo ou excluir como perdida, direto da lista.
  * O envio do comprovante pelo site continua igual.
  */
-export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "" }: Props) {
+export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "", cobrarVencida = "" }: Props) {
   const [estado, enviar, enviando] = useActionState(anexarComprovante, null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [salvando, iniciar] = useTransition();
@@ -106,6 +109,19 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
           <button type="button" disabled={salvando} onClick={() => marcar("Pago")} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
             <CircleCheck className="size-3.5" aria-hidden /> Quitou: Pago
           </button>
+        ) : null}
+        {cobrarVencida ? (
+          <a
+            href={cobrarVencida}
+            target="_blank"
+            rel="noopener noreferrer"
+            // o prazo de 24 horas conta a partir do clique
+            onClick={(e) => { e.currentTarget.href = cobrarVencida.replace(encodeURIComponent(PRAZO_COBRANCA), encodeURIComponent(prazo24h())); }}
+            title="Abre o WhatsApp com a cobrança: valor, prazo de 24 horas e o link de pagamento do site"
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+          >
+            <MessageCircle className="size-3.5" aria-hidden /> Cobrar no WhatsApp
+          </a>
         ) : null}
         {enviarContrato ? <BotaoContrato codigo={codigo} link={enviarContrato} enviadoEm={contratoEnviadoEm} /> : null}
         {podeMudar && temPrazo ? (

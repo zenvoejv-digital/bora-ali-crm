@@ -12,7 +12,7 @@ import { formatarData, formatarMoeda } from "@/lib/formato";
 import { primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
 import { AcoesPagamento } from "./acoes-pagamento";
-import { destinatario, linkEnviarContrato, linkWa } from "@/lib/mensagens-reserva";
+import { destinatario, linkCobrarVencida, linkEnviarContrato, linkWa } from "@/lib/mensagens-reserva";
 
 export const metadata: Metadata = { title: getModulo("reservas").titulo };
 
@@ -169,7 +169,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                   <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
                 ) : null}
                 <div className="mt-1.5 flex flex-wrap gap-x-3"><LinksComprovante r={r} vazio /></div>
-                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} />
+                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} />
               </li>
             ))}
           </ul>
@@ -196,7 +196,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <span className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}{r.quitarAteData ? ` · até ${formatarData(r.quitarAteData)}` : ""}</span>
                   </span>
                   <div className="flex w-full flex-wrap items-center gap-x-3"><LinksComprovante r={r} /></div>
-                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} /></div>
+                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} /></div>
                 </li>
               );
             })}
@@ -357,7 +357,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                           </a>
                         ) : null}
                       </div>
-                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} />
+                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} />
                     </td>
                     <td className="px-5 py-3 text-right">
                       {wa ? (
