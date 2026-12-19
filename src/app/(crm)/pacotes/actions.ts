@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { normalizarEmbarques } from "@/lib/embarques";
 import { createClient } from "@/lib/supabase/server";
 import { exigirModulo } from "@/lib/sessao";
 import type { EstadoAcao } from "@/components/form-acao";
@@ -44,7 +45,8 @@ const viagemSchema = z
     cena: texto(40),
     vagas: inteiro(1, 500),
     local: texto(120),
-    embarques: z.string().optional().transform((v) => (v ?? "").split(/\n|;/).map((x) => x.trim()).filter(Boolean).slice(0, 20)),
+    // cada linha vira "Cidade · Ponto · Rua, número · horário" (igual a todas as viagens), venha como vier
+    embarques: z.string().optional().transform((v) => normalizarEmbarques((v ?? "").split(/\n/).map((x) => x.trim()).filter(Boolean)).slice(0, 20)),
     criancas_isenta_ate: inteiro(0, 17),
     criancas_faixas_texto: z.string().max(1000).optional(),
     criancas_aviso: texto(300),

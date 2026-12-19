@@ -1,4 +1,5 @@
 /** Agenda de viagens (puro: roda no servidor e no navegador). Mesmo formato que o site usava da planilha. */
+import { normalizarEmbarques } from "@/lib/embarques";
 
 export const CATEGORIAS = ["fds", "praia", "parques", "natureza", "passeios"] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
@@ -130,7 +131,7 @@ export function paraSite(v: ViagemAgenda): ViagemSite {
     cena: v.cena ?? "",
     vagas: v.vagas,
     local: v.local ?? "",
-    embarques: v.embarques ?? [],
+    embarques: normalizarEmbarques(v.embarques ?? []),
     fotos: (v.fotos ?? []).filter((u) => /^https:\/\//i.test(u)).slice(0, 5),
     descricao: v.descricao ?? "",
   };
