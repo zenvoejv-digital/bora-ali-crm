@@ -27,6 +27,23 @@ const COR: Record<string, string> = {
 };
 const CRM = "https://crm.boraaliexcursoes.com.br";
 
+const CAMPOS_CONTRATANTE = [
+  "CPF", "RG", "Nascimento", "Idade", "Telefone", "E-mail", "Endereço", "Embarque",
+  "Emergência (nome)", "Emergência (tel.)", "Necessidades / saúde", "Observações",
+  "Responsável (nome)", "Responsável é", "Responsável (CPF)", "Responsável (RG)", "Responsável (telefone)", "Responsável (e-mail)", "Autorização do menor",
+  "Aniversariante do mês", "Aceita novidades", "WhatsApp que recebeu",
+];
+const CAMPOS_ACOMPANHANTE = [
+  "CPF", "RG", "Nascimento", "Idade", "Embarque", "Responsável (nome)", "Responsável é", "Responsável (CPF)", "Responsável (RG)", "Responsável (telefone)", "Responsável (e-mail)",
+  "Autorização do menor", "Aniversariante do mês",
+];
+const ROTULO_CAMPO: Record<string, string> = {
+  "Emergência (nome)": "Contato de emergência",
+  "Emergência (tel.)": "Telefone de emergência",
+  "WhatsApp que recebeu": "Atendente escolhido",
+  Idade: "Idade (hoje)",
+};
+
 export default async function ReservaPage({ params }: PageProps<"/reservas/[codigo]">) {
   const perfil = await exigirModulo("reservas");
   const gestao = perfil.papel !== "vendedor";
@@ -121,15 +138,37 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
             </div>
           </section>
 
-          <section className="cartao p-5" aria-label="Passageiros">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">Passageiros</h2>
+          <section className="cartao p-5" aria-label="Passageiros e dados cadastrados">
+            <h2 className="mb-1 text-sm font-semibold text-slate-900">Passageiros e dados cadastrados</h2>
+            <p className="mb-3 text-xs text-slate-500">Tudo o que o cliente preencheu no site fica guardado aqui. Toque no nome para ver os dados.</p>
             <ul className="divide-y divide-slate-100 text-sm">
-              {linhas.map((l) => (
-                <li key={l.id} className={`flex flex-wrap items-center justify-between gap-2 py-2 ${l.status === "Cancelada" ? "text-slate-400 line-through" : ""}`}>
-                  <span><b className="font-medium text-slate-900">{String(l.dados.Nome ?? l.nome ?? "")}</b> <span className="text-xs text-slate-500">· {/^Contratante/.test(l.tipo ?? "") ? "contratante" : "acompanhante"}{String(l.dados.Nascimento ?? "") ? ` · nasc. ${String(l.dados.Nascimento)}` : ""}</span></span>
-                  <span className="text-xs text-slate-500">{String(l.dados.Embarque ?? "")} · {brl(numeroBr(l.dados["Valor do passageiro"]))}</span>
-                </li>
-              ))}
+              {linhas.map((l, n) => {
+                const dl = l.dados as Record<string, unknown>;
+                const contratante = /^Contratante/.test(l.tipo ?? "");
+                const campos = (contratante ? CAMPOS_CONTRATANTE : CAMPOS_ACOMPANHANTE)
+                  .map((k) => [k, String(dl[k] ?? "").trim()] as const)
+                  .filter(([, v]) => v && v !== "R$ 0,00");
+                return (
+                  <li key={l.id} className={l.status === "Cancelada" ? "text-slate-400 line-through" : ""}>
+                    <details open={n === 0} className="group py-2">
+                      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
+                        <span><b className="font-medium text-slate-900">{String(dl.Nome ?? l.nome ?? "")}</b> <span className="text-xs text-slate-500">· {contratante ? "contratante" : "acompanhante"}{String(dl.Nascimento ?? "") ? ` · nasc. ${String(dl.Nascimento)}` : ""}</span></span>
+                        <span className="text-xs text-slate-500">{String(dl.Embarque ?? "")} · {brl(numeroBr(dl["Valor do passageiro"]))} <span className="ml-1 text-orange-700 group-open:hidden">ver dados</span></span>
+                      </summary>
+                      {campos.length ? (
+                        <dl className="mt-2 grid gap-x-4 gap-y-1.5 rounded-lg bg-slate-50 p-3 text-xs sm:grid-cols-2">
+                          {campos.map(([k, v]) => (
+                            <div key={k} className={k === "Endereço" || k === "Necessidades / saúde" || k === "Observações" ? "sm:col-span-2" : ""}>
+                              <dt className="text-slate-500">{ROTULO_CAMPO[k] ?? k}</dt>
+                              <dd className="whitespace-pre-line break-words font-medium text-slate-900">{v}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : <p className="mt-2 text-xs text-slate-500">Sem outros dados cadastrados.</p>}
+                    </details>
+                  </li>
+                );
+              })}
             </ul>
           </section>
 
