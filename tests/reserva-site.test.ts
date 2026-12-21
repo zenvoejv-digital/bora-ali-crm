@@ -9,7 +9,7 @@ const payload = {
   viagem: { id: "ilhabela-jan-02", destino: "Ilhabela", data: "02/01", dia: "Sábado", valor: 250 },
   contratante: {
     nome: "Maria Souza", rg: "12.345.678-9", cpf: "529.982.247-25", nascimento: "05/01/1990", idade: 36, telefone: "(11) 98888-7777",
-    email: "maria@example.com", endereco: "Rua A, 1 - Salto/SP", embarque: "Salto · Rodoviária", emergenciaNome: "João", emergenciaTelefone: "(11) 97777-6666", valor: 250,
+    email: "maria@example.com", endereco: "Rua A, 1 - Salto/SP", cep: "13320-000", embarque: "Salto · Rodoviária", emergenciaNome: "João", emergenciaTelefone: "(11) 97777-6666", valor: 250,
     autorizacao: "", menor: null,
   },
   acompanhantes: [

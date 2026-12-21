@@ -34,7 +34,8 @@ export const reservaSiteSchema = z.object({
     telefone: txt(30).optional(),
     email: txt(150).optional(),
     endereco: txt(400).optional(),
-    cep: txt(12).optional(),
+    // CEP obrigatório na reserva (o site já pede; aqui garante)
+    cep: txt(12).refine((v) => v.replace(/\D/g, "").length === 8, "CEP"),
     cidade: txt(100).optional(),
     embarque: txt(150).optional(),
     emergenciaNome: txt(150).optional(),
