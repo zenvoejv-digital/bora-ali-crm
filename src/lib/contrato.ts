@@ -259,5 +259,6 @@ export async function sha256Hex(texto: string): Promise<string> {
 }
 
 /** Página do site onde o cliente vê a reserva, paga o restante pelo Pix e anexa o comprovante. */
-export const linkPagarSite = (codigo: string, k: string) => `${SITE_URL}/?pagar=${encodeURIComponent(codigo)}&k=${encodeURIComponent(k)}`;
+/** Link do site que abre "Minhas reservas" pronta para pagar; `valor = "total"` pede o valor inteiro (reserva ainda sem sinal). */
+export const linkPagarSite = (codigo: string, k: string, valor?: "total") => `${SITE_URL}/?pagar=${encodeURIComponent(codigo)}&k=${encodeURIComponent(k)}${valor ? `&valor=${valor}` : ""}`;
 export const linkContratoSite = (codigo: string, k: string) => `${SITE_URL}/contrato?c=${encodeURIComponent(codigo)}&k=${encodeURIComponent(k)}`;

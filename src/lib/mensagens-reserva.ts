@@ -51,6 +51,27 @@ export function mensagemCobrarRestante(c: LinhaReserva, quitarAte: Date | null, 
     (k ? `\n\nPague pelo Pix e envie o comprovante direto no site (a reserva fica quitada na hora): ${linkPagarSite(c.codigo, k)}` : " Assim que pagar, é só mandar o comprovante por aqui.") + " 😊";
 }
 
+/** Cobrança do valor inteiro da reserva (ainda sem sinal): o cliente paga tudo de uma vez pelo site. */
+export function mensagemCobrarTotal(c: LinhaReserva, k = ""): string {
+  const d = c.dados;
+  const total = numeroBr(d["Total da reserva"]);
+  const para = destinatario(c);
+  return `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA}. Sobre a ${para.menor ? `reserva de ${primeiro(para.menor)}` : "sua reserva"} ${c.codigo} (${d.Destino}, ${d.Data}): o valor total é ${brl(total)}.` +
+    (k ? `\n\nPague pelo Pix e envie o comprovante direto no site, que a reserva fica quitada na hora: ${linkPagarSite(c.codigo, k, "total")}` : " Assim que pagar, é só mandar o comprovante por aqui.") + " 😊";
+}
+
+/** Botões de cobrança da reserva: restante (sinal já pago) ou valor inteiro (ainda sem sinal). */
+export function linksCobranca(status: string, c: LinhaReserva | undefined, quitarAte: Date | null, k = ""): { restante: string; total: string } {
+  if (!c) return { restante: "", total: "" };
+  const tel = destinatario(c).tel;
+  if (!tel) return { restante: "", total: "" };
+  const restante = numeroBr(c.dados["Total da reserva"]) - numeroBr(c.dados["Sinal (50%)"]);
+  return {
+    restante: status === "Sinal pago" && restante > 0 ? linkWa(tel, mensagemCobrarRestante(c, quitarAte, k)) : "",
+    total: ["Aguardando sinal", "Prazo vencido"].includes(status) && numeroBr(c.dados["Total da reserva"]) > 0 ? linkWa(tel, mensagemCobrarTotal(c, k)) : "",
+  };
+}
+
 export function mensagemAutorizacao(nomeMenor: string, quemAssina: string, link: string): string {
   return `Olá, ${primeiro(quemAssina)}! Aqui é da ${NOME_AGENCIA}. Segue a autorização de viagem de ${nomeMenor}: imprima, assine${/firma/.test(link) ? " com firma reconhecida" : ""} e entregue no embarque, junto com um documento com foto do(a) menor.\n${link}`;
 }

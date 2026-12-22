@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chaveDaReserva, linhasDaReserva, viagemDa, type ComprovanteGuardado } from "@/lib/reserva-servidor";
 import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, quitarAte } from "@/lib/contrato";
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
-import { destinatario, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
+import { destinatario, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
 import { prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
@@ -133,6 +133,11 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
               {status === "Sinal pago" && tel ? (
                 <a href={linkWa(tel, mensagemCobrarRestante(c, quitar, k))} target="_blank" rel="noopener noreferrer" className="botao-secundario">
                   Lembrar do restante
+                </a>
+              ) : null}
+              {["Aguardando sinal", "Prazo vencido"].includes(status) && tel ? (
+                <a href={linkWa(tel, mensagemCobrarTotal(c, k))} target="_blank" rel="noopener noreferrer" className="botao-secundario">
+                  Cobrar valor inteiro
                 </a>
               ) : null}
             </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, MessageCircle, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarClock, MessageCircle, Trash2, Wallet } from "lucide-react";
 import { exigirModulo, getMarca } from "@/lib/sessao";
 import { CartaoAniversario } from "@/components/cartao-aniversario";
 import { MenoresReserva } from "@/components/menores-reserva";
@@ -14,7 +14,7 @@ import { formatarData, formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { AcoesPagamento } from "../../reservas/acoes-pagamento";
-import { linkCobrarVencida, linkEnviarContrato } from "@/lib/mensagens-reserva";
+import { linkCobrarVencida, linkEnviarContrato, linksCobranca } from "@/lib/mensagens-reserva";
 import { adicionarViagemAntiga, apagarViagemAntiga, editarCliente, registrarAtendimento } from "../actions";
 import { concluirItem } from "../../agenda/actions";
 import { JuntarCom } from "./juntar-com";
@@ -190,6 +190,25 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                   {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(r.status) || linkEnviarContrato(r.status, r.passageiros) ? (
                     <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} /></div>
                   ) : null}
+                  {(() => {
+                    const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""));
+                    if (!cob.restante && !cob.total) return null;
+                    return (
+                      <div className="flex w-full flex-wrap items-center gap-2 pt-1">
+                        {cob.restante ? (
+                          <a href={cob.restante} target="_blank" rel="noopener noreferrer" className="botao-primario text-sm">
+                            <Wallet className="size-4" aria-hidden /> Cobrar restante · {formatarMoeda(r.restante)}{r.quitarAteData ? ` até ${formatarData(r.quitarAteData)}` : ""}
+                          </a>
+                        ) : null}
+                        {cob.total ? (
+                          <a href={cob.total} target="_blank" rel="noopener noreferrer" className="botao-primario text-sm">
+                            <Wallet className="size-4" aria-hidden /> Cobrar valor inteiro · {formatarMoeda(r.total)}
+                          </a>
+                        ) : null}
+                        <span className="text-xs text-slate-500">Abre o WhatsApp com a mensagem e o link para pagar e anexar o comprovante no site.</span>
+                      </div>
+                    );
+                  })()}
                   {r.menores.length ? (
                     <div className="w-full pt-1">
                       <MenoresReserva menores={r.menores} codigo={r.codigo} destino={r.destino} />
