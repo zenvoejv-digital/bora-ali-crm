@@ -162,6 +162,24 @@ export function mensagemAutorizacao(nomeMenor: string, quemAssina: string, link:
   return `Olá, ${primeiro(quemAssina)}! Aqui é da ${NOME_AGENCIA}. Segue a autorização de viagem de ${nomeMenor}: imprima, assine${/firma/.test(link) ? " com firma reconhecida" : ""} e entregue no embarque, junto com um documento com foto do(a) menor.\n${link}`;
 }
 
+/**
+ * Reserva feita na loja: o gestor recebe o pagamento ali e já manda a confirmação com o contrato
+ * para o WhatsApp do cliente. O texto sai como se a reserva já estivesse com o novo status.
+ */
+export function linksPagoNaLoja(status: string, linhas: LinhaReserva[]): { sinal: string; total: string } {
+  const vazio = { sinal: "", total: "" };
+  if (!["Aguardando sinal", "Prazo vencido"].includes(status)) return vazio;
+  const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
+  const k = String(c?.dados?._crm_k ?? "");
+  if (!c || !k) return vazio;
+  const com = (novo: string) => {
+    const m = mensagemConfirmacao(linhas.map((l) => (l.status === "Cancelada" ? l : { ...l, status: novo })), k);
+    return m?.tel ? linkWa(m.tel, m.texto) : "";
+  };
+  const quita = /^Valor total/.test(String(c.dados["Pagar agora"] ?? ""));
+  return { sinal: quita ? "" : com("Sinal pago"), total: com("Pago") };
+}
+
 /** Link do WhatsApp com a confirmação e o contrato para assinar (só depois do pagamento e se ainda não assinou). */
 export function linkEnviarContrato(status: string, linhas: LinhaReserva[]): string {
   if (status !== "Sinal pago" && status !== "Pago") return "";

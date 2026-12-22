@@ -24,6 +24,8 @@ export const reservaSiteSchema = z.object({
   tipo: z.literal("reserva"),
   codigo: z.string().regex(/^BA-[A-Z0-9]{4,8}$/),
   atendente: txt(30).optional(),
+  /** "loja": cadastro feito pela equipe na loja física; senão, pelo próprio cliente no site */
+  origem: z.enum(["site", "loja"]).optional(),
   viagem: z.object({ id: z.string().min(1).max(80), destino: txt(150), data: txt(40), dia: txt(40).optional(), valor: num.optional() }),
   contratante: z.object({
     nome: txt(150).pipe(z.string().min(2)),
@@ -155,7 +157,7 @@ export function montarLinhas(r: ReservaSite, agora: Date, extras: Record<string,
   const novidades = r.aceitaNovidades ? "Sim" : "Não";
   const recebido = fmtSP(agora);
   const status: StatusReserva = "Aguardando sinal";
-  const base = { "Recebido em": recebido, Código: r.codigo, Status: status, "ID viagem": v.id, Destino: v.destino, Data: v.data };
+  const base = { "Recebido em": recebido, Código: r.codigo, Status: status, "ID viagem": v.id, Destino: v.destino, Data: v.data, "Feita em": r.origem === "loja" ? "Loja física" : "Site" };
   const nula = (s?: string) => (s && s.trim() ? s.trim() : null);
 
   const linhas: LinhaReservaNova[] = [];

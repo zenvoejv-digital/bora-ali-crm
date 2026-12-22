@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chaveDaReserva, linhasDaReserva, viagemDa, type ComprovanteGuardado } from "@/lib/reserva-servidor";
 import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, quitarAte } from "@/lib/contrato";
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
-import { destinatario, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarSinal, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
+import { destinatario, linksPagoNaLoja, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarSinal, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { BotaoCobrar } from "../cobranca";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
@@ -122,6 +122,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 decidir={d._crm_decidir === "gestor" ? "gestor" : ""}
                 decidirTexto={String(d._crm_decidir_texto ?? "")}
                 cobrarVencida={linkCobrarVencida(status, linhas)}
+                pagoNaLoja={d._crm_origem === "loja" ? linksPagoNaLoja(status, linhas) : undefined}
               />
             ) : null}
             {String(d["Observações"] ?? "") ? <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{String(d["Observações"])}</p> : null}

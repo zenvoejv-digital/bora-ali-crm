@@ -22,6 +22,8 @@ type Props = {
   cobrarRestante?: string;
   cobrarTotal?: string;
   cobrarSinal?: string;
+  /** reserva feita na loja: marca o pagamento recebido ali e abre o WhatsApp do cliente com o contrato */
+  pagoNaLoja?: { sinal: string; total: string };
   rotuloSinal?: string;
   rotuloRestante?: string;
   rotuloTotal?: string;
@@ -35,7 +37,7 @@ function hojeISO() {
  * Anexar o comprovante, marcar como pago, dar novo prazo ou excluir como perdida, direto da lista.
  * O envio do comprovante pelo site continua igual.
  */
-export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "", cobrarVencida = "", cobrarRestante = "", cobrarTotal = "", cobrarSinal = "", rotuloSinal = "", rotuloRestante = "", rotuloTotal = "" }: Props) {
+export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "", cobrarVencida = "", cobrarRestante = "", cobrarTotal = "", cobrarSinal = "", rotuloSinal = "", pagoNaLoja, rotuloRestante = "", rotuloTotal = "" }: Props) {
   const [estado, enviar, enviando] = useActionState(anexarComprovante, null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [salvando, iniciar] = useTransition();
@@ -134,6 +136,30 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
         {cobrarRestante ? (
           <a href={cobrarRestante} target="_blank" rel="noopener noreferrer" onClick={() => void registrarCobranca(codigo, "restante")} title="Abre o WhatsApp com o valor do restante, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
             <MessageCircle className="size-3.5" aria-hidden /> Cobrar restante{rotuloRestante ? ` · ${rotuloRestante}` : ""}
+          </a>
+        ) : null}
+        {podeMudar && pagoNaLoja?.sinal ? (
+          <a
+            href={pagoNaLoja.sinal}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => { void mudarStatusReserva(codigo, "Sinal pago").then(() => registrarEnvioContrato(codigo)); }}
+            title="Marca o sinal como pago e abre o WhatsApp do cliente com a confirmação e o contrato para assinar"
+            className="inline-flex items-center gap-1 rounded-lg bg-primaria px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+          >
+            <FileSignature className="size-3.5" aria-hidden /> Sinal pago na loja · enviar contrato
+          </a>
+        ) : null}
+        {podeMudar && pagoNaLoja?.total ? (
+          <a
+            href={pagoNaLoja.total}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => { void mudarStatusReserva(codigo, "Pago").then(() => registrarEnvioContrato(codigo)); }}
+            title="Marca a reserva como paga e abre o WhatsApp do cliente com a confirmação e o contrato para assinar"
+            className="inline-flex items-center gap-1 rounded-lg bg-primaria px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+          >
+            <FileSignature className="size-3.5" aria-hidden /> Pago tudo na loja · enviar contrato
           </a>
         ) : null}
         {cobrarSinal ? (

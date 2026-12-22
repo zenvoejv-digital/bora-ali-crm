@@ -81,7 +81,7 @@ export async function POST(req: Request) {
 
   const agora = new Date();
   const { linhas, prazo } = montarLinhas(d, agora);
-  linhas.forEach((l) => (l.dados._crm_origem = "site"));
+  linhas.forEach((l) => (l.dados._crm_origem = d.origem === "loja" ? "loja" : "site"));
   Object.assign(linhas[0].dados, { _crm_planilha: "pendente", _crm_envio: bruto, _crm_prazo: prazo.toISOString() });
 
   const { error } = await admin.from("reservas").insert(linhas);

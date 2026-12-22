@@ -66,6 +66,8 @@ export type Reserva = {
   /** última cobrança mandada pelo botão; "aResolver": ainda na mesma situação de quando foi cobrada */
   cobranca: { em: string; tipo: "restante" | "total" | "sinal" | "vencida"; status: string; por: string } | null;
   aResolver: boolean;
+  /** cadastro feito na loja física (pela equipe) ou pelo cliente no site */
+  naLoja: boolean;
   /** comprovantes guardados no CRM (enviados no site ou anexados pela equipe) */
   comprovantesCrm: number;
   /** abre o último comprovante guardado no CRM (só a equipe) */
@@ -216,7 +218,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
         const cb = (c.dados as Record<string, unknown> | null)?._crm_cobranca as Reserva["cobranca"] | undefined;
         const cobranca = cb && typeof cb === "object" && cb.em ? cb : null;
         // sai sozinha quando a situação muda (comprovante lido, pago, cancelada…) ou some a cobrança
-        return { cobranca, aResolver: !!cobranca && cobranca.status === (c.status ?? "") && !["Pago", "Cancelada"].includes(c.status ?? "") };
+        return { naLoja: (c.dados as Record<string, unknown> | null)?._crm_origem === "loja", cobranca, aResolver: !!cobranca && cobranca.status === (c.status ?? "") && !["Pago", "Cancelada"].includes(c.status ?? "") };
       })(),
       decidir: c.status !== "Pago" && texto(d, "_crm_decidir") === "gestor" ? "gestor" : "",
       decidirTexto: texto(d, "_crm_decidir_texto"),

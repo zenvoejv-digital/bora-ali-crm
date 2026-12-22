@@ -14,7 +14,7 @@ import { formatarData, formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { AcoesPagamento } from "../../reservas/acoes-pagamento";
-import { linkCobrarVencida, linkEnviarContrato, linksCobranca } from "@/lib/mensagens-reserva";
+import { linkCobrarVencida, linkEnviarContrato, linksCobranca, linksPagoNaLoja } from "@/lib/mensagens-reserva";
 import { adicionarViagemAntiga, apagarViagemAntiga, editarCliente, registrarAtendimento } from "../actions";
 import { concluirItem } from "../../agenda/actions";
 import { JuntarCom } from "./juntar-com";
@@ -189,7 +189,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                   </div>
                   {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(r.status) || linkEnviarContrato(r.status, r.passageiros) ? (
-                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} /></div>
+                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)}  pagoNaLoja={r.naLoja ? linksPagoNaLoja(r.status, r.passageiros) : undefined} /></div>
                   ) : null}
                   {(() => {
                     const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""), r.passageiros);

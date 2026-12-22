@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { Baby, Bus, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
+import { Baby, Bus, Store, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
 import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
@@ -13,7 +13,7 @@ import { primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
 import { AcoesPagamento } from "./acoes-pagamento";
 import { BotaoResolvido } from "./cobranca";
-import { destinatario, linkCobrarVencida, linkEnviarContrato, linksCobranca, linkWa } from "@/lib/mensagens-reserva";
+import { destinatario, linkCobrarVencida, linkEnviarContrato, linksCobranca, linksPagoNaLoja, linkWa } from "@/lib/mensagens-reserva";
 
 export const metadata: Metadata = { title: getModulo("reservas").titulo };
 
@@ -28,6 +28,7 @@ function propsCobranca(r: Reserva) {
     // sem sinal e ainda no prazo: valor inteiro; vencida já tem "Cobrar no WhatsApp"
     cobrarTotal: r.status === "Aguardando sinal" ? cob.total : "",
     cobrarSinal: r.status === "Aguardando sinal" ? cob.sinal : "",
+    pagoNaLoja: r.naLoja ? linksPagoNaLoja(r.status, r.passageiros) : undefined,
     rotuloSinal: r.status === "Aguardando sinal" && cob.sinal ? formatarMoeda(r.total / 2) : "",
     rotuloTotal: r.status === "Aguardando sinal" && cob.total ? formatarMoeda(r.total) : "",
   };
@@ -81,9 +82,14 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         titulo="Reservas e viagens"
         descricao="Tudo o que entra pelo site chega aqui na hora. Mude o status direto na lista: a planilha (cópia de segurança) recebe a mudança sozinha e prepara a confirmação para o cliente. Os comprovantes (foto ou PDF) são lidos sozinhos e o valor é conferido com o sinal/total."
         acoes={
+          <>
+          <a href="https://boraaliexcursoes.com.br/?loja=1#destinos" target="_blank" rel="noopener noreferrer" className="botao-primario" title="Abre o site no modo loja neste aparelho: a reserva entra como feita na loja física">
+            <Store className="size-4" aria-hidden /> Nova reserva na loja
+          </a>
           <a href={PLANILHA} target="_blank" rel="noopener noreferrer" className="botao-secundario">
             <FileSpreadsheet className="size-4" aria-hidden /> Abrir a planilha
           </a>
+          </>
         }
       />
 
@@ -460,7 +466,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                       <p className="font-semibold text-slate-900">{c.nome}</p>
                       {r.menores.some((m) => m.ehContratante) ? <SeloMenor idade={r.menores.find((m) => m.ehContratante)!.idadeNaViagem} className="mt-0.5" /> : null}
                       {para.menor ? <p className="mt-0.5 text-xs text-orange-800">Responsável: <b>{para.nome}</b> · contrato e mensagens vão para ele(a)</p> : null}
-                      <p className="text-xs text-slate-500"><Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo} · abrir reserva</Link> · {formatarData(r.recebidoEm)}</p>
+                      <p className="text-xs text-slate-500"><Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo} · abrir reserva</Link> · {formatarData(r.recebidoEm)}{r.naLoja ? <span className="ml-1 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-800">Loja</span> : <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Site</span>}</p>
                       {c.cliente_id ? (
                         <Link href={`/clientes/${c.cliente_id}`} className="text-xs font-medium text-primaria hover:underline">Ficha do cliente</Link>
                       ) : null}
