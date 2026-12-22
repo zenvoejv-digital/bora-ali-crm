@@ -1,5 +1,6 @@
 /** Mensagens de WhatsApp da reserva (mesmo texto da planilha). Puro. */
 import { blocoPix } from "@/lib/pix";
+import { inicioViagem } from "@/lib/contrato";
 import { brl, fmtDataSP, linkContratoSite, linkPagarSite, NOME_AGENCIA, numeroBr, type LinhaReserva } from "@/lib/contrato";
 
 export function telWa(tel: unknown): string {
@@ -132,6 +133,12 @@ export function mensagemCobrarSinal(c: LinhaReserva, k = "", linhas: LinhaReserv
   return mensagemCobranca(c, { linhas, titulo: "Sua reserva", falta: numeroBr(d["Sinal (50%)"]), ate: prazoDoSinal(d), txid: c.codigo, k, extra: "Com o sinal pago, a sua vaga fica garantida." });
 }
 
+/** Viagem daqui a 10 dias ou menos: não existe mais a opção de sinal, só o valor inteiro. */
+function faltam10Dias(d: Record<string, unknown>): boolean {
+  const ini = inicioViagem(null, String(d.Data ?? ""));
+  return !!ini && (ini.getTime() - Date.now()) / 86_400_000 <= 10;
+}
+
 /** Botões de cobrança: restante (sinal pago), sinal (aguardando, se escolheu sinal) ou valor inteiro (sem sinal). */
 export function linksCobranca(status: string, c: LinhaReserva | undefined, quitarAte: Date | null, k = "", linhas: LinhaReserva[] = []): { restante: string; total: string; sinal: string } {
   const vazio = { restante: "", total: "", sinal: "" };
@@ -146,7 +153,8 @@ export function linksCobranca(status: string, c: LinhaReserva | undefined, quita
   return {
     restante: status === "Sinal pago" && total - sinal > 0 ? linkWa(tel, mensagemCobrarRestante(c, quitarAte, k, linhas)) : "",
     total: semSinal && total > 0 ? linkWa(tel, mensagemCobrarTotal(c, k, linhas)) : "",
-    sinal: semSinal && !quita && sinal > 0 ? linkWa(tel, mensagemCobrarSinal(c, k, linhas)) : "",
+    // faltando 10 dias ou menos (prazo de quitar já passou): só o valor inteiro
+    sinal: semSinal && !quita && sinal > 0 && !faltam10Dias(d) ? linkWa(tel, mensagemCobrarSinal(c, k, linhas)) : "",
   };
 }
 

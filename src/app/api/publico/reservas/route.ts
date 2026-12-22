@@ -64,11 +64,17 @@ export async function POST(req: Request) {
   // viagem já lotada (o cliente estava com a página antiga aberta): não aceita, o site oferece lista de espera
   try {
     const [{ data: vg }, { data: oc }] = await Promise.all([
-      admin.from("viagens").select("vagas").eq("id", d.viagem.id).maybeSingle(),
+      admin.from("viagens").select("vagas, data_ida").eq("id", d.viagem.id).maybeSingle(),
       admin.from("reservas").select("viagem_id, status").eq("viagem_id", d.viagem.id),
     ]);
     const ja = contarOcupadas(oc ?? [])[d.viagem.id] ?? 0;
     if (vg?.vagas != null && vg.vagas > 0 && ja >= vg.vagas) return resposta({ ok: false, esgotado: true, erro: "viagem esgotada" });
+    // faltando 10 dias ou menos: não existe sinal, a reserva é do valor total (o site já não mostra o sinal)
+    const ida = vg?.data_ida ? Date.parse(`${vg.data_ida}T00:00:00-03:00`) : NaN;
+    if (Number.isFinite(ida) && (ida - Date.now()) / 86_400_000 <= 10 && d.pagamento && !d.pagamento.quitar) {
+      d.pagamento.quitar = true;
+      d.pagamento.agora = d.pagamento.total ?? d.pagamento.agora;
+    }
   } catch {
     /* sem resposta do banco: segue e a conferência abaixo marca se passar do limite */
   }
