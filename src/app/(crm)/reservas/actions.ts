@@ -8,6 +8,7 @@ import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
 import { anotar, excluirReservaPerdida, linhasDaReserva, mudarStatus, novoPrazo, receberComprovante } from "@/lib/reserva-servidor";
 import { reservaSiteSchema } from "@/lib/reserva-site";
 import { registrarReserva } from "@/lib/registrar-reserva";
+import { CAMPOS_EDITAVEIS, editarPassageiro, type Edicao } from "@/lib/editar-reserva";
 import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE, tipoDoComprovante } from "@/lib/comprovante";
 
 /**
@@ -268,4 +269,38 @@ export async function buscarCadastroLoja(doc: string, nascimento: string): Promi
     emgTel: pick(c?.emg_tel, dr["Emergência (tel.)"]),
     embarque: pick(dr.Embarque),
   };
+}
+
+/**
+ * Corrige os dados de um passageiro (telefone, nome, documentos, endereço…). WhatsApp, contrato e mensagens
+ * passam a usar o dado novo; a ficha do cliente também é atualizada. Contrato já assinado continua como foi assinado.
+ */
+export async function editarPassageiroReserva(codigo: string, ordem: number, entrada: Record<string, string>): Promise<{ ok: boolean; mensagem: string }> {
+  await exigirModulo("reservas");
+  if (!CODIGO.test(codigo) || !Number.isInteger(ordem)) return { ok: false, mensagem: "Reserva inválida." };
+  const supabase = await createClient();
+  const { data } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
+  if (!data?.length) return { ok: false, mensagem: "Reserva não encontrada." };
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, mensagem: "Servidor sem configuração." };
+  const ed: Edicao = {};
+  for (const k of CAMPOS_EDITAVEIS) if (typeof entrada[k] === "string") ed[k] = entrada[k].slice(0, k === "Endereço" ? 400 : 150).trim();
+  if (ed.Nome !== undefined && ed.Nome.length < 2) return { ok: false, mensagem: "Informe o nome." };
+  if (ed.Telefone !== undefined && ed.Telefone && ed.Telefone.replace(/\D/g, "").length < 10) return { ok: false, mensagem: "Confira o WhatsApp (DDD + número)." };
+  const { clienteId } = await editarPassageiro(admin, codigo, ordem, ed);
+  // a ficha do cliente acompanha (quem é contratante leva telefone e e-mail)
+  if (clienteId) {
+    const c: Record<string, string | null> = {};
+    if (ed.Telefone) c.telefone = ed.Telefone;
+    if (ed["E-mail"] !== undefined) c.email = ed["E-mail"] || null;
+    if (ed.CPF && ed.CPF.replace(/\D/g, "").length === 11) c.cpf = ed.CPF.replace(/\D/g, "");
+    const n = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(ed.Nascimento ?? "");
+    if (n) c.nascimento = `${n[3]}-${n[2]}-${n[1]}`;
+    if (ed.Nome) c.nome = ed.Nome;
+    if (Object.keys(c).length) await admin.from("clientes").update(c).eq("id", clienteId);
+  }
+  revalidatePath("/reservas");
+  revalidatePath(`/reservas/${codigo}`);
+  revalidatePath("/clientes/[id]", "page");
+  return { ok: true, mensagem: "Dados corrigidos. WhatsApp, contrato e mensagens já usam os dados novos." };
 }

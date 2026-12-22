@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { repassarClienteParaReservas } from "@/lib/editar-reserva";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirModulo, exigirPerfil } from "@/lib/sessao";
 import type { EstadoAcao } from "@/components/form-acao";
 import { cpfValido, diagnosticoCpf } from "@/lib/cpf";
@@ -258,9 +260,14 @@ export async function editarCliente(_: EstadoAcao, dados: FormData): Promise<Est
   const { data, error } = await supabase.from("clientes").update(campos).eq("id", id).select("id");
   if (error) return { ok: false, mensagem: error.code === "23505" ? "Outro cliente já usa esse CPF." : "Não foi possível salvar." };
   if (!data?.length) return { ok: false, mensagem: "Você não tem permissão para editar este cliente." };
+  // as reservas dele (WhatsApp, contrato, mensagens) passam a usar os dados novos
+  let reservas = 0;
+  const admin = createAdminClient();
+  if (admin) reservas = await repassarClienteParaReservas(admin, id, campos).catch(() => 0);
   revalidatePath(`/clientes/${id}`);
   revalidatePath("/clientes");
-  return { ok: true, mensagem: "Dados salvos." };
+  revalidatePath("/reservas");
+  return { ok: true, mensagem: reservas ? "Dados salvos e atualizados também nas reservas (WhatsApp e contrato)." : "Dados salvos." };
 }
 
 // ---------- atendimentos ----------

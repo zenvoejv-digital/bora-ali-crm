@@ -12,6 +12,7 @@ import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, q
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
 import { destinatario, linksPagoNaLoja, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarSinal, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { BotaoCobrar } from "../cobranca";
+import { EditarPassageiro } from "./editar-passageiro";
 import { mesesAte, textoIdade } from "@/lib/menores";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
@@ -178,6 +179,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                           ))}
                         </dl>
                       ) : <p className="mt-2 text-xs text-slate-500">Sem outros dados cadastrados.</p>}
+                      <EditarPassageiro codigo={codigo} ordem={l.ordem} contratante={contratante} dados={Object.fromEntries(Object.entries(dl).map(([k, x]) => [k, String(x ?? "")]))} />
                     </details>
                   </li>
                 );
