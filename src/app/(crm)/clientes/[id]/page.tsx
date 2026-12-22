@@ -192,7 +192,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} /></div>
                   ) : null}
                   {(() => {
-                    const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""));
+                    const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""), r.passageiros);
                     if (!cob.restante && !cob.total && !cob.sinal) return null;
                     return (
                       <div className="flex w-full flex-wrap items-center gap-2 pt-1">

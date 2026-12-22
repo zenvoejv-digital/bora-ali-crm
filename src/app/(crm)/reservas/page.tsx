@@ -21,7 +21,7 @@ const PLANILHA = "https://docs.google.com/spreadsheets/d/1gNH19fqqjSq7GwhJHXmd6I
 
 /** Botões "Cobrar restante" e "Cobrar valor inteiro" (WhatsApp com o Pix copia e cola do valor). */
 function propsCobranca(r: Reserva) {
-  const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""));
+  const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""), r.passageiros);
   return {
     cobrarRestante: cob.restante,
     rotuloRestante: cob.restante ? formatarMoeda(r.restante) : "",

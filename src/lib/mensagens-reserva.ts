@@ -63,7 +63,7 @@ export function textoPagamento(d: Record<string, unknown>): string {
  * Mensagem de cobrança no formato do resumo da reserva: nome, código, WhatsApp, viagem, valor e pagamento,
  * depois quanto falta agora, o Pix copia e cola desse valor e o link para mandar o comprovante no site.
  */
-function mensagemCobranca(c: LinhaReserva, o: { titulo: string; falta: number; ate?: string; txid: string; k: string; valor?: "total"; extra?: string }): string {
+function mensagemCobranca(c: LinhaReserva, o: { linhas?: LinhaReserva[]; titulo: string; falta: number; ate?: string; txid: string; k: string; valor?: "total"; extra?: string }): string {
   const d = c.dados as Record<string, unknown>;
   const para = destinatario(c);
   const linhas = [
@@ -74,6 +74,7 @@ function mensagemCobranca(c: LinhaReserva, o: { titulo: string; falta: number; a
     `Código: ${c.codigo}`,
     `WhatsApp: ${String(d.Telefone ?? "").trim()}`,
     `Viagem: ${[d.Destino, d.Data].filter(Boolean).join(" · ")}`,
+    ...linhasAcompanhantes(o.linhas ?? []),
     `Valor: ${brl(numeroBr(d["Total da reserva"]))}`,
     `Pagamento: ${textoPagamento(d)}`,
     "",
@@ -82,6 +83,20 @@ function mensagemCobranca(c: LinhaReserva, o: { titulo: string; falta: number; a
   if (o.extra) linhas.push(o.extra);
   return linhas.join("\n") + blocoPix(o.falta, o.txid) +
     (o.k ? `\n\nDepois de pagar, envie o comprovante pelo site (a reserva é confirmada na hora):\n${linkPagarSite(c.codigo, o.k, o.valor)}` : "\n\nDepois de pagar, é só mandar o comprovante por aqui.");
+}
+
+/** Acompanhantes para a mensagem: idade (menor), criança de colo isenta ou o valor de cada um. */
+export function linhasAcompanhantes(linhas: LinhaReserva[]): string[] {
+  const acs = linhas.filter((l) => !/^Contratante/.test(l.tipo ?? "") && l.status !== "Cancelada").sort((a, b) => a.ordem - b.ordem);
+  if (!acs.length) return [];
+  return [`Acompanhantes (${acs.length}):`, ...acs.map((l) => {
+    const d = l.dados as Record<string, unknown>;
+    const idade = Number(String(d.Idade ?? "").replace(/\D/g, "")) || null;
+    const nome = `${String(d.Nome ?? l.nome ?? "").trim()}${idade != null && idade < 18 ? ` (${idade} ${idade === 1 ? "ano" : "anos"})` : ""}`;
+    const valor = numeroBr(d["Valor do passageiro"]);
+    if (!(valor > 0)) return `• ${nome} · criança de colo, isenta pela idade`;
+    return `• ${nome} · ${idade != null && idade < 12 ? "criança, " : ""}${brl(valor)}`;
+  })];
 }
 
 /** Prazo do sinal gravado na reserva ("23/12 às 17:35"), ou vazio. */
@@ -98,26 +113,26 @@ function prazoDoSinal(d: Record<string, unknown>): string {
   return m ? `${m[1]} às ${m[2]}` : t;
 }
 
-export function mensagemCobrarRestante(c: LinhaReserva, quitarAte: Date | null, k = ""): string {
+export function mensagemCobrarRestante(c: LinhaReserva, quitarAte: Date | null, k = "", linhas: LinhaReserva[] = []): string {
   const d = c.dados;
   const resta = numeroBr(d["Total da reserva"]) - numeroBr(d["Sinal (50%)"]);
-  return mensagemCobranca(c, { titulo: "Restante da sua reserva", falta: resta, ate: quitarAte ? fmtDataSP(quitarAte) : "", txid: `${c.codigo}R`, k, extra: "Sinal já recebido ✓ Falta só o restante para a viagem ficar quitada." });
+  return mensagemCobranca(c, { linhas, titulo: "Restante da sua reserva", falta: resta, ate: quitarAte ? fmtDataSP(quitarAte) : "", txid: `${c.codigo}R`, k, extra: "Sinal já recebido ✓ Falta só o restante para a viagem ficar quitada." });
 }
 
 /** Cobrança do valor inteiro da reserva (ainda sem sinal): o cliente paga tudo de uma vez pelo site. */
-export function mensagemCobrarTotal(c: LinhaReserva, k = ""): string {
+export function mensagemCobrarTotal(c: LinhaReserva, k = "", linhas: LinhaReserva[] = []): string {
   const d = c.dados as Record<string, unknown>;
-  return mensagemCobranca(c, { titulo: "Sua reserva", falta: numeroBr(d["Total da reserva"]), ate: prazoDoSinal(d), txid: c.codigo, k, valor: "total" });
+  return mensagemCobranca(c, { linhas, titulo: "Sua reserva", falta: numeroBr(d["Total da reserva"]), ate: prazoDoSinal(d), txid: c.codigo, k, valor: "total" });
 }
 
 /** Cobrança do sinal (reserva aguardando, cliente escolheu pagar o sinal agora). */
-export function mensagemCobrarSinal(c: LinhaReserva, k = ""): string {
+export function mensagemCobrarSinal(c: LinhaReserva, k = "", linhas: LinhaReserva[] = []): string {
   const d = c.dados as Record<string, unknown>;
-  return mensagemCobranca(c, { titulo: "Sua reserva", falta: numeroBr(d["Sinal (50%)"]), ate: prazoDoSinal(d), txid: c.codigo, k, extra: "Com o sinal pago, a sua vaga fica garantida." });
+  return mensagemCobranca(c, { linhas, titulo: "Sua reserva", falta: numeroBr(d["Sinal (50%)"]), ate: prazoDoSinal(d), txid: c.codigo, k, extra: "Com o sinal pago, a sua vaga fica garantida." });
 }
 
 /** Botões de cobrança: restante (sinal pago), sinal (aguardando, se escolheu sinal) ou valor inteiro (sem sinal). */
-export function linksCobranca(status: string, c: LinhaReserva | undefined, quitarAte: Date | null, k = ""): { restante: string; total: string; sinal: string } {
+export function linksCobranca(status: string, c: LinhaReserva | undefined, quitarAte: Date | null, k = "", linhas: LinhaReserva[] = []): { restante: string; total: string; sinal: string } {
   const vazio = { restante: "", total: "", sinal: "" };
   if (!c) return vazio;
   const tel = destinatario(c).tel;
@@ -128,9 +143,9 @@ export function linksCobranca(status: string, c: LinhaReserva | undefined, quita
   const quita = /^Valor total/.test(String(d["Pagar agora"] ?? ""));
   const semSinal = ["Aguardando sinal", "Prazo vencido"].includes(status);
   return {
-    restante: status === "Sinal pago" && total - sinal > 0 ? linkWa(tel, mensagemCobrarRestante(c, quitarAte, k)) : "",
-    total: semSinal && total > 0 ? linkWa(tel, mensagemCobrarTotal(c, k)) : "",
-    sinal: semSinal && !quita && sinal > 0 ? linkWa(tel, mensagemCobrarSinal(c, k)) : "",
+    restante: status === "Sinal pago" && total - sinal > 0 ? linkWa(tel, mensagemCobrarRestante(c, quitarAte, k, linhas)) : "",
+    total: semSinal && total > 0 ? linkWa(tel, mensagemCobrarTotal(c, k, linhas)) : "",
+    sinal: semSinal && !quita && sinal > 0 ? linkWa(tel, mensagemCobrarSinal(c, k, linhas)) : "",
   };
 }
 
@@ -182,6 +197,7 @@ export function linkCobrarVencida(status: string, linhas: LinhaReserva[]): strin
   const linkExtra = String(d["Link de pagamento"] ?? "").trim();
   const texto =
     mensagemCobranca(c, {
+      linhas,
       titulo: `Reserva em aberto${para.menor ? ` de ${primeiro(para.menor)}` : ""}`,
       falta: valor,
       ate: PRAZO_COBRANCA,

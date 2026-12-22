@@ -132,17 +132,17 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 </a>
               ) : null}
               {status === "Sinal pago" && tel ? (
-                <BotaoCobrar codigo={codigo} tipo="restante" href={linkWa(tel, mensagemCobrarRestante(c, quitar, k))} className="botao-secundario">
+                <BotaoCobrar codigo={codigo} tipo="restante" href={linkWa(tel, mensagemCobrarRestante(c, quitar, k, linhas))} className="botao-secundario">
                   Cobrar restante
                 </BotaoCobrar>
               ) : null}
               {["Aguardando sinal", "Prazo vencido"].includes(status) && tel && !/^Valor total/.test(String(d["Pagar agora"] ?? "")) ? (
-                <BotaoCobrar codigo={codigo} tipo="sinal" href={linkWa(tel, mensagemCobrarSinal(c, k))} className="botao-secundario">
+                <BotaoCobrar codigo={codigo} tipo="sinal" href={linkWa(tel, mensagemCobrarSinal(c, k, linhas))} className="botao-secundario">
                   Cobrar sinal
                 </BotaoCobrar>
               ) : null}
               {["Aguardando sinal", "Prazo vencido"].includes(status) && tel ? (
-                <BotaoCobrar codigo={codigo} tipo="total" href={linkWa(tel, mensagemCobrarTotal(c, k))} className="botao-secundario">
+                <BotaoCobrar codigo={codigo} tipo="total" href={linkWa(tel, mensagemCobrarTotal(c, k, linhas))} className="botao-secundario">
                   Cobrar valor inteiro
                 </BotaoCobrar>
               ) : null}
