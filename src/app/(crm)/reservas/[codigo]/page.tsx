@@ -12,6 +12,7 @@ import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, q
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
 import { destinatario, linksPagoNaLoja, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarSinal, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { BotaoCobrar } from "../cobranca";
+import { mesesAte, textoIdade } from "@/lib/menores";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
 import { prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
@@ -195,7 +196,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                   return (
                     <li key={m.ordem} className="rounded-xl bg-slate-50 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-medium text-slate-900">{m.nome} <span className="text-xs font-normal text-slate-500">· {m.idade} anos na viagem</span></p>
+                        <p className="text-sm font-medium text-slate-900">{m.nome} <span className="text-xs font-normal text-slate-500">· {textoIdade(m.idade, m.idade === 0 ? mesesAte(String(linhas.find((l) => l.ordem === m.ordem)?.dados.Nascimento ?? ""), String(d.Data ?? "")) : null)} na viagem</span></p>
                         <span className={`selo ${m.exigir ? (m.pendente.length ? "bg-red-100 text-red-800" : m.entregue ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800") : "bg-slate-200 text-slate-600"}`}>
                           {m.exigir ? (m.pendente.length ? "Faltam dados" : m.entregue ? "Autorização entregue" : "Autorização a entregar") : "Sem autorização"}
                         </span>
