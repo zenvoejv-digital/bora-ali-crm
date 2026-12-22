@@ -78,7 +78,8 @@ export function ListaPassageiros({ viagemId, linhas }: { viagemId: string; linha
         {repetidos.size ? <span className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">Assento repetido: {[...repetidos].join(", ")}</span> : null}
       </div>
 
-      <table className="w-full border-collapse text-left text-xs print:text-[9pt]">
+      <div className="overflow-x-auto print:overflow-visible">
+      <table className="w-full min-w-[1150px] border-collapse text-left text-xs print:min-w-0 print:text-[8.5pt]">
         <thead>
           <tr className="bg-slate-100 text-slate-700 print:bg-white">
             {["Nº", "Assento", "Nome completo", "CPF", "RG", "Nascimento", "Idade", "Telefone", "Embarque", "Observação", "✓"].map((h) => (
@@ -103,7 +104,7 @@ export function ListaPassageiros({ viagemId, linhas }: { viagemId: string; linha
               <tr key={`${l.codigo}-${l.ordem}`} className={`break-inside-avoid ${ordem === "embarque" && l.contratante ? "border-t-2 border-t-slate-400" : ""}`}>
                 <td className="border border-slate-300 px-1.5 py-0.5 text-center text-slate-500">{n}</td>
                 <td className={`w-14 border border-slate-300 px-0.5 ${seatRuim ? "bg-red-50" : ""}`}>{cel(l, "assento", "text-center font-semibold")}</td>
-                <td className="min-w-48 border border-slate-300 px-0.5">
+                <td className="min-w-[210px] border border-slate-300 px-0.5">
                   <div className="flex items-center gap-1">
                     {ordem === "embarque" && !l.contratante ? <span className="pl-2 text-slate-400" aria-hidden>↳</span> : null}
                     <div className={`flex-1 ${l.contratante ? "font-semibold" : ""}`}>{cel(l, "nome")}</div>
@@ -114,19 +115,20 @@ export function ListaPassageiros({ viagemId, linhas }: { viagemId: string; linha
                     <span className="ml-1">· {l.codigo}</span>
                   </div>
                 </td>
-                <td className="w-28 border border-slate-300 px-0.5">{cel(l, "cpf")}</td>
-                <td className="w-24 border border-slate-300 px-0.5">{cel(l, "rg")}</td>
-                <td className="w-24 border border-slate-300 px-0.5">{cel(l, "nascimento")}</td>
+                <td className="min-w-[112px] border border-slate-300 px-0.5">{cel(l, "cpf")}</td>
+                <td className="min-w-[96px] border border-slate-300 px-0.5">{cel(l, "rg")}</td>
+                <td className="min-w-[90px] border border-slate-300 px-0.5">{cel(l, "nascimento")}</td>
                 <td className="w-10 border border-slate-300 px-1.5 text-center">{l.idade ?? ""}</td>
-                <td className="w-28 border border-slate-300 px-0.5">{cel(l, "telefone")}</td>
-                <td className="w-36 border border-slate-300 px-0.5">{cel(l, "embarque")}</td>
-                <td className="min-w-32 border border-slate-300 px-0.5">{cel(l, "obs")}</td>
+                <td className="min-w-[112px] border border-slate-300 px-0.5">{cel(l, "telefone")}</td>
+                <td className="min-w-[150px] border border-slate-300 px-0.5">{cel(l, "embarque")}</td>
+                <td className="min-w-[150px] border border-slate-300 px-0.5">{cel(l, "obs")}</td>
                 <td className="w-8 border border-slate-300 text-center"><span className="inline-block size-3.5 border border-slate-500" aria-label="embarcou" /></td>
               </tr>,
             ];
           })}
         </tbody>
       </table>
+      </div>
     </>
   );
 }
