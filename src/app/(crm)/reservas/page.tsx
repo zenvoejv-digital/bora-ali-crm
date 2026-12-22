@@ -464,7 +464,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                   <tr className={clsx("border-l-4 align-top hover:bg-slate-50/60", COR_ABA[r.status]?.borda ?? "border-l-slate-200", r.menores.length && "border-b-0")}>
                     <td className="px-5 py-3">
                       <p className="font-semibold text-slate-900">{c.nome}</p>
-                      {r.menores.some((m) => m.ehContratante) ? <SeloMenor idade={r.menores.find((m) => m.ehContratante)!.idadeNaViagem} className="mt-0.5" /> : null}
+                      {r.menores.some((m) => m.ehContratante) ? <SeloMenor idade={r.menores.find((m) => m.ehContratante)!.idadeNaViagem} meses={r.menores.find((m) => m.ehContratante)!.mesesNaViagem} className="mt-0.5" /> : null}
                       {para.menor ? <p className="mt-0.5 text-xs text-orange-800">Responsável: <b>{para.nome}</b> · contrato e mensagens vão para ele(a)</p> : null}
                       <p className="text-xs text-slate-500"><Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo} · abrir reserva</Link> · {formatarData(r.recebidoEm)}{r.naLoja ? <span className="ml-1 rounded-full bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold text-violet-800">Loja</span> : <span className="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Site</span>}</p>
                       {c.cliente_id ? (
@@ -481,7 +481,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                         <ul className="mt-0.5 max-w-[16rem] space-y-0.5 text-xs text-slate-500">
                           {r.passageiros.slice(1).map((p) => {
                             const m = r.menores.find((x) => x.nome === p.nome);
-                            return <li key={p.ordem} className="flex flex-wrap items-center gap-1">{p.nome}{m ? <SeloMenor idade={m.idadeNaViagem} className="text-[10px]" /> : null}</li>;
+                            return <li key={p.ordem} className="flex flex-wrap items-center gap-1">{p.nome}{m ? <SeloMenor idade={m.idadeNaViagem} meses={m.mesesNaViagem} className="text-[10px]" /> : null}</li>;
                           })}
                         </ul>
                       ) : null}

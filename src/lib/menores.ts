@@ -4,6 +4,25 @@
  * (assets/js/autorizacao.js · precisaResp / quemAssina / exigeFirma).
  */
 
+/** Meses completos entre o nascimento ("12/08/2026") e o dia da viagem ("02/01"). */
+export function mesesAte(nascBr: string, dataViagem: string, hoje = new Date()): number | null {
+  const n = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(nascBr || "");
+  const v = /(\d{1,2})\/(\d{1,2})/.exec(dataViagem || "");
+  if (!n || !v) return null;
+  const viagem = new Date(hoje.getFullYear(), +v[2] - 1, +v[1]);
+  if (viagem.getTime() - hoje.getTime() < -60 * 86_400_000) viagem.setFullYear(viagem.getFullYear() + 1);
+  let meses = (viagem.getFullYear() - +n[3]) * 12 + (viagem.getMonth() + 1 - +n[2]);
+  if (viagem.getDate() < +n[1]) meses--;
+  return meses >= 0 && meses < 12 ? meses : null;
+}
+
+/** "4 meses", "1 mês", "recém-nascido", ou "15 anos". */
+export function textoIdade(anos: number | null, meses: number | null = null): string {
+  if (anos === null) return "";
+  if (anos === 0) return meses === null ? "menos de 1 ano" : meses === 0 ? "recém-nascido" : `${meses} ${meses === 1 ? "mês" : "meses"}`;
+  return `${anos} ${anos === 1 ? "ano" : "anos"}`;
+}
+
 export type Responsavel = {
   nome: string;
   papel: string; // "Mãe", "Pai", "Tutor(a) ou guardião(ã)", "Pai ou mãe"…
@@ -19,6 +38,8 @@ export type Responsavel = {
 export type Menor = {
   nome: string;
   idadeNaViagem: number | null;
+  /** bebê com menos de 1 ano: meses completos no dia da viagem (senão null) */
+  mesesNaViagem: number | null;
   ehContratante: boolean;
   /** pronta = todos os dados para a autorização; pendente = falta algo */
   situacao: "pronta" | "pendente";
@@ -90,6 +111,7 @@ export function lerMenor(p: Linha, contratante: Linha | null): Menor | null {
   return {
     nome: p.nome ?? t(d, "Nome"),
     idadeNaViagem: Number.isFinite(idade) ? idade : null,
+    mesesNaViagem: idade === 0 ? mesesAte(t(d, "Nascimento"), t(d, "Data")) : null,
     ehContratante,
     situacao: pendente ? "pendente" : "pronta",
     falta: pendente ? resto.replace(/^autoriza[çc][ãa]o PENDENTE,?\s*(falta\s*)?/i, "").trim() : "",

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Baby, FileText, MessageCircle, ShieldAlert, ShieldCheck, Stamp } from "lucide-react";
-import { situacaoAutorizacao, type Menor } from "@/lib/menores";
+import { textoIdade, situacaoAutorizacao, type Menor } from "@/lib/menores";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 
 const COR_TOM = {
@@ -10,10 +10,10 @@ const COR_TOM = {
 } as const;
 
 /** Selo curto para listas: "Menor · 15 anos". */
-export function SeloMenor({ idade, className }: { idade: number | null; className?: string }) {
+export function SeloMenor({ idade, meses = null, className }: { idade: number | null; meses?: number | null; className?: string }) {
   return (
     <span className={clsx("selo inline-flex items-center gap-1 bg-orange-100 text-orange-800", className)}>
-      <Baby className="size-3" aria-hidden /> Menor{idade !== null ? ` · ${idade} anos` : ""}
+      <Baby className="size-3" aria-hidden /> {idade === 0 ? "Bebê" : "Menor"}{idade !== null ? ` · ${textoIdade(idade, meses)}` : ""}
     </span>
   );
 }
@@ -43,7 +43,7 @@ export function MenoresReserva({ menores, codigo, destino }: { menores: Menor[];
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900">{m.nome}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                  <SeloMenor idade={m.idadeNaViagem} />
+                  <SeloMenor idade={m.idadeNaViagem} meses={m.mesesNaViagem} />
                   <span className="text-xs text-slate-500">{m.ehContratante ? "é o contratante" : "acompanhante"}{m.idadeNaViagem !== null ? " · idade no dia da viagem" : ""}</span>
                 </div>
               </div>

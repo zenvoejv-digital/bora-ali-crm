@@ -1,5 +1,6 @@
 /** Mensagens de WhatsApp da reserva (mesmo texto da planilha). Puro. */
 import { blocoPix } from "@/lib/pix";
+import { mesesAte, textoIdade } from "@/lib/menores";
 import { inicioViagem } from "@/lib/contrato";
 import { brl, fmtDataSP, linkContratoSite, linkPagarSite, NOME_AGENCIA, numeroBr, type LinhaReserva } from "@/lib/contrato";
 
@@ -94,7 +95,7 @@ export function linhasAcompanhantes(linhas: LinhaReserva[]): string[] {
     const d = l.dados as Record<string, unknown>;
     const idTxt = String(d.Idade ?? "").replace(/\D/g, "");
     const idade = idTxt ? Number(idTxt) : null; // bebê com 0 ano também mostra a idade
-    const nome = `${String(d.Nome ?? l.nome ?? "").trim()}${idade != null && idade < 18 ? ` (${idade === 0 ? "menos de 1 ano" : `${idade} ${idade === 1 ? "ano" : "anos"}`})` : ""}`;
+    const nome = `${String(d.Nome ?? l.nome ?? "").trim()}${idade != null && idade < 18 ? ` (${textoIdade(idade, idade === 0 ? mesesAte(String(d.Nascimento ?? ""), String(d.Data ?? "")) : null)})` : ""}`;
     const valor = numeroBr(d["Valor do passageiro"]);
     if (!(valor > 0)) return `• ${nome} · criança de colo, isenta pela idade`;
     return `• ${nome} · ${idade != null && idade < 12 ? "criança, " : ""}${brl(valor)}`;
