@@ -11,6 +11,7 @@ import { chaveDaReserva, linhasDaReserva, viagemDa, type ComprovanteGuardado } f
 import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, quitarAte } from "@/lib/contrato";
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
 import { destinatario, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
+import { BotaoCobrar } from "../cobranca";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
 import { prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
@@ -131,14 +132,14 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 </a>
               ) : null}
               {status === "Sinal pago" && tel ? (
-                <a href={linkWa(tel, mensagemCobrarRestante(c, quitar, k))} target="_blank" rel="noopener noreferrer" className="botao-secundario">
-                  Lembrar do restante
-                </a>
+                <BotaoCobrar codigo={codigo} tipo="restante" href={linkWa(tel, mensagemCobrarRestante(c, quitar, k))} className="botao-secundario">
+                  Cobrar restante
+                </BotaoCobrar>
               ) : null}
               {["Aguardando sinal", "Prazo vencido"].includes(status) && tel ? (
-                <a href={linkWa(tel, mensagemCobrarTotal(c, k))} target="_blank" rel="noopener noreferrer" className="botao-secundario">
+                <BotaoCobrar codigo={codigo} tipo="total" href={linkWa(tel, mensagemCobrarTotal(c, k))} className="botao-secundario">
                   Cobrar valor inteiro
-                </a>
+                </BotaoCobrar>
               ) : null}
             </div>
           </section>

@@ -162,3 +162,39 @@ export async function registrarEnvioContrato(codigo: string): Promise<{ ok: bool
   revalidatePath(`/reservas/${codigo}`);
   return { ok: true, em };
 }
+
+/**
+ * Cobrança mandada pelo botão (restante, valor inteiro ou vencida): a reserva vai para a aba "A resolver"
+ * até a situação mudar (comprovante lido, pago, cancelada) ou o gestor marcar como resolvida.
+ */
+export async function registrarCobranca(codigo: string, tipo: "restante" | "total" | "vencida"): Promise<{ ok: boolean }> {
+  const perfil = await exigirModulo("reservas");
+  if (!CODIGO.test(codigo) || !["restante", "total", "vencida"].includes(tipo)) return { ok: false };
+  const supabase = await createClient();
+  const { data } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
+  if (!data?.length) return { ok: false };
+  const { admin, c } = await contratanteDe(codigo);
+  if (!c) return { ok: false };
+  const anteriores = Array.isArray(c.dados?._crm_cobrancas) ? (c.dados._crm_cobrancas as unknown[]).slice(-19) : [];
+  const nova = { em: new Date().toISOString(), tipo, status: c.status ?? "", por: perfil.nome };
+  await anotar(admin, c.id, { _crm_cobranca: nova, _crm_cobrancas: [...anteriores, nova] });
+  revalidatePath("/reservas");
+  revalidatePath(`/reservas/${codigo}`);
+  revalidatePath("/clientes/[id]", "page");
+  return { ok: true };
+}
+
+/** Tira a reserva da aba "A resolver" (o histórico de cobranças continua guardado). */
+export async function marcarCobrancaResolvida(codigo: string): Promise<{ ok: boolean }> {
+  await exigirModulo("reservas");
+  if (!CODIGO.test(codigo)) return { ok: false };
+  const supabase = await createClient();
+  const { data } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
+  if (!data?.length) return { ok: false };
+  const { admin, c } = await contratanteDe(codigo);
+  if (!c) return { ok: false };
+  await anotar(admin, c.id, {}, ["_crm_cobranca"]);
+  revalidatePath("/reservas");
+  revalidatePath(`/reservas/${codigo}`);
+  return { ok: true };
+}

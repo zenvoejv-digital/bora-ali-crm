@@ -63,6 +63,9 @@ export type Reserva = {
   decidirTexto: string;
   /** quando o gestor mandou o contrato pelo WhatsApp (o botão fica travado por 2 horas) */
   contratoEnviadoEm: string;
+  /** última cobrança mandada pelo botão; "aResolver": ainda na mesma situação de quando foi cobrada */
+  cobranca: { em: string; tipo: "restante" | "total" | "vencida"; status: string; por: string } | null;
+  aResolver: boolean;
   /** comprovantes guardados no CRM (enviados no site ou anexados pela equipe) */
   comprovantesCrm: number;
   /** abre o último comprovante guardado no CRM (só a equipe) */
@@ -175,7 +178,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
     const c = g.find((x) => (x.tipo ?? "").startsWith("Contratante")) ?? g[0];
     const d = (c.dados ?? {}) as Record<string, string>;
     const bruto = (c.dados as Record<string, unknown> | null)?._crm_comprovantes;
-    const doCrm = (Array.isArray(bruto) ? bruto : []) as { leitura?: string; valor?: number | null }[];
+    const doCrm = (Array.isArray(bruto) ? bruto : []) as { leitura?: string; valor?: number | null; parte?: string }[];
     // a leitura do comprovante guardado no CRM vale mais que a anotada pela planilha;
     // refeita pelo valor lido, para um aviso antigo ("enviado como sinal") não ficar depois de pago
     const leitura =
@@ -202,6 +205,12 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       comprovanteLeitura: leitura,
       leituraTom: /✓/.test(leitura) ? "ok" : leitura ? "alerta" : "",
       comprovantesCrm: doCrm.length,
+      ...(() => {
+        const cb = (c.dados as Record<string, unknown> | null)?._crm_cobranca as Reserva["cobranca"] | undefined;
+        const cobranca = cb && typeof cb === "object" && cb.em ? cb : null;
+        // sai sozinha quando a situação muda (comprovante lido, pago, cancelada…) ou some a cobrança
+        return { cobranca, aResolver: !!cobranca && cobranca.status === (c.status ?? "") && !["Pago", "Cancelada"].includes(c.status ?? "") };
+      })(),
       decidir: c.status !== "Pago" && texto(d, "_crm_decidir") === "gestor" ? "gestor" : "",
       decidirTexto: texto(d, "_crm_decidir_texto"),
       contratoEnviadoEm: texto(d, "_crm_contrato_enviado_em"),

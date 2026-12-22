@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, MessageCircle, Trash2, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarClock, MessageCircle, Trash2 } from "lucide-react";
 import { exigirModulo, getMarca } from "@/lib/sessao";
 import { CartaoAniversario } from "@/components/cartao-aniversario";
 import { MenoresReserva } from "@/components/menores-reserva";
@@ -18,6 +18,7 @@ import { linkCobrarVencida, linkEnviarContrato, linksCobranca } from "@/lib/mens
 import { adicionarViagemAntiga, apagarViagemAntiga, editarCliente, registrarAtendimento } from "../actions";
 import { concluirItem } from "../../agenda/actions";
 import { JuntarCom } from "./juntar-com";
+import { BotaoCobrar } from "../../reservas/cobranca";
 
 export const metadata: Metadata = { title: "Ficha do cliente" };
 
@@ -196,16 +197,16 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     return (
                       <div className="flex w-full flex-wrap items-center gap-2 pt-1">
                         {cob.restante ? (
-                          <a href={cob.restante} target="_blank" rel="noopener noreferrer" className="botao-primario text-sm">
-                            <Wallet className="size-4" aria-hidden /> Cobrar restante · {formatarMoeda(r.restante)}{r.quitarAteData ? ` até ${formatarData(r.quitarAteData)}` : ""}
-                          </a>
+                          <BotaoCobrar codigo={r.codigo} tipo="restante" href={cob.restante}>
+                            Cobrar restante · {formatarMoeda(r.restante)}{r.quitarAteData ? ` até ${formatarData(r.quitarAteData)}` : ""}
+                          </BotaoCobrar>
                         ) : null}
                         {cob.total ? (
-                          <a href={cob.total} target="_blank" rel="noopener noreferrer" className="botao-primario text-sm">
-                            <Wallet className="size-4" aria-hidden /> Cobrar valor inteiro · {formatarMoeda(r.total)}
-                          </a>
+                          <BotaoCobrar codigo={r.codigo} tipo="total" href={cob.total}>
+                            Cobrar valor inteiro · {formatarMoeda(r.total)}
+                          </BotaoCobrar>
                         ) : null}
-                        <span className="text-xs text-slate-500">Abre o WhatsApp com a mensagem e o link para pagar e anexar o comprovante no site.</span>
+                        <span className="text-xs text-slate-500">Abre o WhatsApp com o valor, o Pix copia e cola e o link do comprovante. A reserva vai para &quot;A resolver&quot; em Reservas.</span>
                       </div>
                     );
                   })()}

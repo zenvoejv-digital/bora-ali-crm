@@ -119,9 +119,11 @@ export function partePeloValor(valores: number[], sinal: number, total: number, 
  * Texto da leitura do último comprovante para a lista: com o valor lido, refaz a conferência
  * pelo valor (sinal, restante ou total), de acordo com a situação atual da reserva.
  */
-export function leituraAtual(item: { leitura?: string; valor?: number | null } | undefined, status: string, sinal: number, total: number, cartao = false): string {
+export function leituraAtual(item: { leitura?: string; valor?: number | null; parte?: string } | undefined, status: string, sinal: number, total: number, cartao = false): string {
   if (!item) return "";
   if (item.valor == null || !(total > 0)) return String(item.leitura ?? "");
+  // a parte já foi decidida quando o comprovante chegou (sinal e restante podem ter o mesmo valor)
+  if (item.parte && ehParte(item.parte)) return conferirValor([item.valor], sinal, total, item.parte, cartao).texto;
   const sinalPago = status === "Sinal pago" || status === "Pago";
   const parte = partePeloValor([item.valor], sinal, total, sinalPago, cartao) ?? partePeloValor([item.valor], sinal, total, !sinalPago, cartao);
   return parte ? conferirValor([item.valor], sinal, total, parte, cartao).texto : conferirValor([item.valor], sinal, total, undefined, cartao).texto;

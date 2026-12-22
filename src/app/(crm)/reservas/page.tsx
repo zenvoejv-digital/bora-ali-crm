@@ -12,6 +12,7 @@ import { formatarData, formatarMoeda } from "@/lib/formato";
 import { primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
 import { AcoesPagamento } from "./acoes-pagamento";
+import { BotaoResolvido } from "./cobranca";
 import { destinatario, linkCobrarVencida, linkEnviarContrato, linksCobranca, linkWa } from "@/lib/mensagens-reserva";
 
 export const metadata: Metadata = { title: getModulo("reservas").titulo };
@@ -52,6 +53,10 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   const resolver = todas
     .filter((r) => (r.status === "Prazo vencido" || r.status === "Aguardando sinal" || r.decidir === "gestor") && (!viagemSel || r.viagemId === viagemSel))
     .sort((a, b) => Number(b.decidir === "gestor") - Number(a.decidir === "gestor") || (a.status === b.status ? 0 : a.status === "Prazo vencido" ? -1 : 1));
+  // cobradas pelo botão e ainda na mesma situação: a mais antiga primeiro
+  const cobradas = todas
+    .filter((r) => r.aResolver && (!viagemSel || r.viagemId === viagemSel))
+    .sort((a, b) => (a.cobranca?.em ?? "").localeCompare(b.cobranca?.em ?? ""));
   const alertas = ativas.filter((r) => r.leituraTom === "alerta");
   const aQuitar = todas.filter((r) => r.status === "Sinal pago" && r.restante > 0).sort((a, b) => (a.diasParaQuitar ?? 9999) - (b.diasParaQuitar ?? 9999));
   const menoresAtivos = ativas.flatMap((r) => r.menores);
@@ -126,6 +131,16 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
             </span>
           </Link>
         ))}
+        <a
+          href="#a-resolver"
+          className={clsx(
+            "ml-1 inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition",
+            cobradas.length ? "bg-violet-600 text-white hover:bg-violet-700" : "bg-violet-50 text-violet-800 ring-1 ring-violet-200",
+          )}
+        >
+          <MessageCircle className="size-4" aria-hidden /> A resolver
+          <span className={clsx("text-xs font-semibold", cobradas.length ? "text-white/85" : "text-violet-600")}>{cobradas.length}</span>
+        </a>
         <Link
           href={link({ viagem: viagemSel, status: statusSel, menores: !soMenores })}
           aria-pressed={soMenores}
@@ -142,7 +157,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
       </nav>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           <span className="text-slate-400">Ir para:</span>
-          {resolver.length ? <a href="#resolver" className="font-semibold text-amber-700 hover:underline">Pagamentos para resolver ({resolver.length})</a> : null}
+          <a href="#a-resolver" className="font-semibold text-violet-700 hover:underline">A resolver ({cobradas.length})</a>
+          {resolver.length ? <a href="#resolver" className="font-semibold text-amber-700 hover:underline">Pagamentos pendentes ({resolver.length})</a> : null}
           {aQuitar.length ? <a href="#quitar" className="font-semibold text-sky-700 hover:underline">Prazo para quitar ({aQuitar.length})</a> : null}
           <a href="#viagens" className="font-semibold text-slate-600 hover:underline">Viagens ({viagens.length})</a>
           <a href="#lista" className="font-semibold text-primaria hover:underline">Lista ({lista.length})</a>
@@ -155,11 +171,52 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         </div>
       </div>
 
+      <details id="a-resolver" open className="cartao group mb-6 scroll-mt-36 border-l-4 border-l-violet-500 p-5" aria-label="A resolver: clientes cobrados">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-600">
+          <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden />
+          <MessageCircle className="size-4 text-violet-600" aria-hidden /> A resolver
+          <span className="font-normal normal-case text-slate-400">· {cobradas.length} {cobradas.length === 1 ? "cliente cobrado" : "clientes cobrados"}{viagemSel ? " nesta viagem" : ""}</span>
+        </summary>
+        <p className="mb-3 mt-0.5 text-xs text-slate-400">
+          Quem você cobrou pelo botão (restante, valor inteiro ou vencida) e ainda não pagou. Sai daqui sozinho quando o comprovante é lido e a situação muda (sinal pago ou pago), ou quando você toca em &quot;Resolvido&quot;.
+        </p>
+        {cobradas.length ? (
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {cobradas.map((r) => {
+              const cb = r.cobranca!;
+              const dias = Math.floor((Date.parse(new Date().toISOString()) - Date.parse(cb.em)) / 86_400_000);
+              return (
+                <li key={r.codigo} className="rounded-xl bg-violet-50/40 p-3 ring-1 ring-violet-200">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">{r.contratante.nome}</p>
+                      <p className="text-xs text-slate-500">
+                        <Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo}</Link> · {r.destino} {r.dataViagem}
+                      </p>
+                    </div>
+                    <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
+                  </div>
+                  <p className="mt-1.5 text-xs text-violet-900">
+                    <b>{cb.tipo === "restante" ? `Cobrado o restante (${formatarMoeda(r.restante)})` : cb.tipo === "total" ? `Cobrado o valor inteiro (${formatarMoeda(r.total)})` : "Cobrada a reserva vencida"}</b>
+                    {" "}· {dias <= 0 ? "hoje" : dias === 1 ? "ontem" : `há ${dias} dias`} ({formatarData(cb.em)}){cb.por ? ` por ${primeiroNome(cb.por)}` : ""}
+                  </p>
+                  {r.comprovanteLeitura ? (
+                    <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
+                  ) : null}
+                  <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} />
+                  <div className="mt-2"><BotaoResolvido codigo={r.codigo} /></div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="text-sm text-slate-400">Ninguém cobrado esperando pagamento. Use &quot;Cobrar restante&quot; ou &quot;Cobrar valor inteiro&quot; nas reservas abaixo.</p>}
+      </details>
+
       {resolver.length ? (
-        <details id="resolver" open={!filtrando} className="cartao group mb-6 scroll-mt-36 border-l-4 border-l-amber-400 p-5" aria-label="Pagamentos para resolver">
+        <details id="resolver" open={!filtrando} className="cartao group mb-6 scroll-mt-36 border-l-4 border-l-amber-400 p-5" aria-label="Pagamentos pendentes">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-600">
             <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden />
-            <CircleDollarSign className="size-4 text-amber-600" aria-hidden /> Pagamentos para resolver
+            <CircleDollarSign className="size-4 text-amber-600" aria-hidden /> Pagamentos pendentes
             <span className="font-normal normal-case text-slate-400">· {resolver.length} {resolver.length === 1 ? "reserva" : "reservas"}{viagemSel ? " nesta viagem" : ""}</span>
           </summary>
           <p className="mb-3 mt-0.5 text-xs text-slate-400">

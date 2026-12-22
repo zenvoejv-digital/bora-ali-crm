@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { CalendarClock, CircleCheck, FileSignature, MessageCircle, Paperclip, Trash2 } from "lucide-react";
 import { PRAZO_COBRANCA, prazo24h } from "@/lib/mensagens-reserva";
-import { anexarComprovante, darNovoPrazo, marcarPerdida, mudarStatusReserva, registrarEnvioContrato } from "./actions";
+import { anexarComprovante, darNovoPrazo, marcarPerdida, mudarStatusReserva, registrarCobranca, registrarEnvioContrato } from "./actions";
 
 type Props = {
   codigo: string;
@@ -122,7 +122,7 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
             target="_blank"
             rel="noopener noreferrer"
             // o prazo de 24 horas conta a partir do clique
-            onClick={(e) => { e.currentTarget.href = cobrarVencida.replace(encodeURIComponent(PRAZO_COBRANCA), encodeURIComponent(prazo24h())); }}
+            onClick={(e) => { e.currentTarget.href = cobrarVencida.replace(encodeURIComponent(PRAZO_COBRANCA), encodeURIComponent(prazo24h())); void registrarCobranca(codigo, "vencida"); }}
             title="Abre o WhatsApp com a cobrança: valor, prazo de 24 horas e o link de pagamento do site"
             className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
           >
@@ -130,12 +130,12 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
           </a>
         ) : null}
         {cobrarRestante ? (
-          <a href={cobrarRestante} target="_blank" rel="noopener noreferrer" title="Abre o WhatsApp com o valor do restante, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+          <a href={cobrarRestante} target="_blank" rel="noopener noreferrer" onClick={() => void registrarCobranca(codigo, "restante")} title="Abre o WhatsApp com o valor do restante, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
             <MessageCircle className="size-3.5" aria-hidden /> Cobrar restante{rotuloRestante ? ` · ${rotuloRestante}` : ""}
           </a>
         ) : null}
         {cobrarTotal ? (
-          <a href={cobrarTotal} target="_blank" rel="noopener noreferrer" title="Abre o WhatsApp com o valor inteiro, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
+          <a href={cobrarTotal} target="_blank" rel="noopener noreferrer" onClick={() => void registrarCobranca(codigo, "total")} title="Abre o WhatsApp com o valor inteiro, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
             <MessageCircle className="size-3.5" aria-hidden /> Cobrar valor inteiro{rotuloTotal ? ` · ${rotuloTotal}` : ""}
           </a>
         ) : null}
