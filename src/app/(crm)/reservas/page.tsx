@@ -330,6 +330,65 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         ))}
         {viagens.length === 0 ? <p className="text-sm text-slate-400">Nenhuma viagem com reserva ainda.</p> : null}
       </div>
+      {(() => {
+        // viagem escolhida: quem está confirmado (sinal pago ou pago), por ponto de embarque
+        const v = viagens.find((x) => x.id === viagemSel);
+        if (!v) return null;
+        const conf = v.reservas
+          .filter((r) => r.status === "Pago" || r.status === "Sinal pago")
+          .flatMap((r) => r.passageiros.filter((p) => p.status !== "Cancelada").map((p) => ({ r, p })));
+        const aguardando = v.reservas.filter((r) => r.status === "Aguardando sinal").flatMap((r) => r.passageiros.filter((p) => p.status !== "Cancelada").map((p) => ({ r, p })));
+        const nomeDe = (p: Reserva["contratante"]) => String(p.dados?.Nome ?? p.nome ?? "").trim();
+        const embDe = (p: Reserva["contratante"]) => String(p.dados?.Embarque ?? p.embarque ?? "").trim() || "Sem ponto de embarque";
+        const porEmbarque = new Map<string, typeof conf>();
+        for (const x of conf) porEmbarque.set(embDe(x.p), [...(porEmbarque.get(embDe(x.p)) ?? []), x]);
+        return (
+          <section className="cartao mt-4 p-5" aria-label={`Confirmados em ${v.destino}`}>
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-base font-semibold text-slate-900">
+                Confirmados · {v.destino} <span className="font-normal text-slate-500">{v.data}</span>
+              </h3>
+              <span className="text-sm text-slate-500">
+                <strong className="text-slate-900">{conf.length}</strong> {conf.length === 1 ? "pessoa confirmada" : "pessoas confirmadas"}
+                {aguardando.length ? <> · <strong className="text-amber-700">{aguardando.length}</strong> aguardando sinal</> : null}
+              </span>
+            </div>
+            {conf.length ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                {[...porEmbarque.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([emb, xs]) => (
+                  <div key={emb}>
+                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{emb} · {xs.length}</p>
+                    <ol className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
+                      {xs.map(({ r, p }) => {
+                        const contratante = /^Contratante/.test(p.tipo ?? "");
+                        return (
+                          <li key={`${r.codigo}-${p.ordem}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-2 text-sm">
+                            <span className="min-w-0">
+                              <span className="font-medium text-slate-900">{nomeDe(p)}</span>
+                              <span className="text-xs text-slate-500"> · {contratante ? "contratante" : `com ${primeiroNome(nomeDe(r.contratante))}`}</span>
+                            </span>
+                            <span className="flex items-center gap-2 text-xs">
+                              <Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo}</Link>
+                              <span className={clsx("selo", r.status === "Pago" ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800")}>
+                                {r.status === "Pago" || r.restante <= 0 ? "Pago" : `Falta ${formatarMoeda(r.restante)}`}
+                              </span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-sm text-slate-400">Ninguém confirmado ainda nesta viagem.</p>}
+            {aguardando.length ? (
+              <p className="mt-3 text-xs text-slate-500">
+                <b className="text-amber-700">Aguardando sinal:</b> {aguardando.map(({ p }) => nomeDe(p)).join(", ")}
+              </p>
+            ) : null}
+          </section>
+        );
+      })()}
       </details>
 
       <h2 id="lista" className="mb-3 flex scroll-mt-36 items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-600">
