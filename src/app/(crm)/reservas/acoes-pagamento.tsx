@@ -18,6 +18,11 @@ type Props = {
   contratoEnviadoEm?: string;
   /** WhatsApp cobrando a reserva vencida (valor + link do site para mandar o comprovante) */
   cobrarVencida?: string;
+  /** WhatsApp cobrando o restante (sinal pago) ou o valor inteiro (sem sinal), com o Pix copia e cola */
+  cobrarRestante?: string;
+  cobrarTotal?: string;
+  rotuloRestante?: string;
+  rotuloTotal?: string;
 };
 
 function hojeISO() {
@@ -28,7 +33,7 @@ function hojeISO() {
  * Anexar o comprovante, marcar como pago, dar novo prazo ou excluir como perdida, direto da lista.
  * O envio do comprovante pelo site continua igual.
  */
-export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "", cobrarVencida = "" }: Props) {
+export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "", cobrarVencida = "", cobrarRestante = "", cobrarTotal = "", rotuloRestante = "", rotuloTotal = "" }: Props) {
   const [estado, enviar, enviando] = useActionState(anexarComprovante, null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [salvando, iniciar] = useTransition();
@@ -122,6 +127,16 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
             className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
           >
             <MessageCircle className="size-3.5" aria-hidden /> Cobrar no WhatsApp
+          </a>
+        ) : null}
+        {cobrarRestante ? (
+          <a href={cobrarRestante} target="_blank" rel="noopener noreferrer" title="Abre o WhatsApp com o valor do restante, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+            <MessageCircle className="size-3.5" aria-hidden /> Cobrar restante{rotuloRestante ? ` · ${rotuloRestante}` : ""}
+          </a>
+        ) : null}
+        {cobrarTotal ? (
+          <a href={cobrarTotal} target="_blank" rel="noopener noreferrer" title="Abre o WhatsApp com o valor inteiro, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
+            <MessageCircle className="size-3.5" aria-hidden /> Cobrar valor inteiro{rotuloTotal ? ` · ${rotuloTotal}` : ""}
           </a>
         ) : null}
         {enviarContrato ? <BotaoContrato codigo={codigo} link={enviarContrato} enviadoEm={contratoEnviadoEm} /> : null}

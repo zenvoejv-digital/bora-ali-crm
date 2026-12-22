@@ -1,4 +1,5 @@
 /** Mensagens de WhatsApp da reserva (mesmo texto da planilha). Puro. */
+import { blocoPix } from "@/lib/pix";
 import { brl, fmtDataSP, linkContratoSite, linkPagarSite, NOME_AGENCIA, numeroBr, type LinhaReserva } from "@/lib/contrato";
 
 export function telWa(tel: unknown): string {
@@ -48,7 +49,8 @@ export function mensagemCobrarRestante(c: LinhaReserva, quitarAte: Date | null, 
   const resta = numeroBr(d["Total da reserva"]) - numeroBr(d["Sinal (50%)"]);
   const para = destinatario(c);
   return `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA}. Passando para lembrar do restante da ${para.menor ? `reserva de ${primeiro(para.menor)}` : "sua reserva"} ${c.codigo} (${d.Destino}, ${d.Data}): ${brl(resta)}${quitarAte ? `, até ${fmtDataSP(quitarAte)}` : ""}.` +
-    (k ? `\n\nPague pelo Pix e envie o comprovante direto no site (a reserva fica quitada na hora): ${linkPagarSite(c.codigo, k)}` : " Assim que pagar, é só mandar o comprovante por aqui.") + " 😊";
+    blocoPix(resta, `${c.codigo}R`) +
+    (k ? `\n\nDepois de pagar, envie o comprovante direto no site (a reserva fica quitada na hora): ${linkPagarSite(c.codigo, k)}` : "\n\nAssim que pagar, é só mandar o comprovante por aqui.") + " 😊";
 }
 
 /** Cobrança do valor inteiro da reserva (ainda sem sinal): o cliente paga tudo de uma vez pelo site. */
@@ -57,7 +59,8 @@ export function mensagemCobrarTotal(c: LinhaReserva, k = ""): string {
   const total = numeroBr(d["Total da reserva"]);
   const para = destinatario(c);
   return `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA}. Sobre a ${para.menor ? `reserva de ${primeiro(para.menor)}` : "sua reserva"} ${c.codigo} (${d.Destino}, ${d.Data}): o valor total é ${brl(total)}.` +
-    (k ? `\n\nPague pelo Pix e envie o comprovante direto no site, que a reserva fica quitada na hora: ${linkPagarSite(c.codigo, k, "total")}` : " Assim que pagar, é só mandar o comprovante por aqui.") + " 😊";
+    blocoPix(total, c.codigo) +
+    (k ? `\n\nDepois de pagar, envie o comprovante direto no site, que a reserva fica quitada na hora: ${linkPagarSite(c.codigo, k, "total")}` : "\n\nAssim que pagar, é só mandar o comprovante por aqui.") + " 😊";
 }
 
 /** Botões de cobrança da reserva: restante (sinal já pago) ou valor inteiro (ainda sem sinal). */
@@ -122,7 +125,8 @@ export function linkCobrarVencida(status: string, linhas: LinhaReserva[]): strin
   const texto =
     `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA}. ${para.menor ? `Há uma reserva de ${primeiro(para.menor)}` : "Você tem uma reserva"} em aberto (${reserva}) com a gente, no valor de ${brl(valor)}. ` +
     `Para ter ${para.menor ? "a vaga" : "sua vaga"}, finalize o pagamento em até 24 horas (até ${PRAZO_COBRANCA}) e envie o comprovante no site.` +
-    (k ? `\n\n💳 Link de pagamento (Pix) e envio do comprovante:\n${linkPagarSite(c.codigo, k)}` : "") +
+    blocoPix(valor, sinalPago ? `${c.codigo}R` : c.codigo) +
+    (k ? `\n\n💳 Envio do comprovante (e o Pix de novo, se precisar):\n${linkPagarSite(c.codigo, k)}` : "") +
     (/^https:\/\//.test(linkExtra) ? `\n\nOu pague pelo link: ${linkExtra}` : "");
   return linkWa(para.tel, texto);
 }

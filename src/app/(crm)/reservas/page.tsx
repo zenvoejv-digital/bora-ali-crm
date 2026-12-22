@@ -12,11 +12,23 @@ import { formatarData, formatarMoeda } from "@/lib/formato";
 import { primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
 import { AcoesPagamento } from "./acoes-pagamento";
-import { destinatario, linkCobrarVencida, linkEnviarContrato, linkWa } from "@/lib/mensagens-reserva";
+import { destinatario, linkCobrarVencida, linkEnviarContrato, linksCobranca, linkWa } from "@/lib/mensagens-reserva";
 
 export const metadata: Metadata = { title: getModulo("reservas").titulo };
 
 const PLANILHA = "https://docs.google.com/spreadsheets/d/1gNH19fqqjSq7GwhJHXmd6I3t8VlwVL8pQ99JjrkZ0dk/edit";
+
+/** Botões "Cobrar restante" e "Cobrar valor inteiro" (WhatsApp com o Pix copia e cola do valor). */
+function propsCobranca(r: Reserva) {
+  const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""));
+  return {
+    cobrarRestante: cob.restante,
+    rotuloRestante: cob.restante ? formatarMoeda(r.restante) : "",
+    // sem sinal e ainda no prazo: valor inteiro; vencida já tem "Cobrar no WhatsApp"
+    cobrarTotal: r.status === "Aguardando sinal" ? cob.total : "",
+    rotuloTotal: r.status === "Aguardando sinal" && cob.total ? formatarMoeda(r.total) : "",
+  };
+}
 
 export default async function ReservasPage({ searchParams }: PageProps<"/reservas">) {
   const perfil = await exigirModulo("reservas");
@@ -169,7 +181,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                   <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
                 ) : null}
                 <div className="mt-1.5 flex flex-wrap gap-x-3"><LinksComprovante r={r} vazio /></div>
-                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} />
+                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} />
               </li>
             ))}
           </ul>
@@ -196,7 +208,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <span className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}{r.quitarAteData ? ` · até ${formatarData(r.quitarAteData)}` : ""}</span>
                   </span>
                   <div className="flex w-full flex-wrap items-center gap-x-3"><LinksComprovante r={r} /></div>
-                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} /></div>
+                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} /></div>
                 </li>
               );
             })}
@@ -357,7 +369,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                           </a>
                         ) : null}
                       </div>
-                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} />
+                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} />
                     </td>
                     <td className="px-5 py-3 text-right">
                       {wa ? (
