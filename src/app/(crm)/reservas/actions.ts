@@ -6,6 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirModulo } from "@/lib/sessao";
 import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
 import { anotar, excluirReservaPerdida, linhasDaReserva, mudarStatus, novoPrazo, receberComprovante } from "@/lib/reserva-servidor";
+import { reservaSiteSchema } from "@/lib/reserva-site";
+import { registrarReserva } from "@/lib/registrar-reserva";
 import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE, tipoDoComprovante } from "@/lib/comprovante";
 
 /**
@@ -197,4 +199,73 @@ export async function marcarCobrancaResolvida(codigo: string): Promise<{ ok: boo
   revalidatePath("/reservas");
   revalidatePath(`/reservas/${codigo}`);
   return { ok: true };
+}
+
+/** Código novo de reserva (BA- + 6 letras/números), conferindo que não existe. */
+async function codigoNovo(admin: NonNullable<ReturnType<typeof createAdminClient>>): Promise<string> {
+  const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (let t = 0; t < 5; t++) {
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    const cod = `BA-${[...bytes].map((b) => letras[b % letras.length]).join("")}`;
+    const { data } = await admin.from("reservas").select("id").eq("codigo", cod).limit(1);
+    if (!data?.length) return cod;
+  }
+  throw new Error("sem código");
+}
+
+/**
+ * Reserva feita na loja física pela equipe, direto no CRM. Grava igual à do site (mesma contagem de vagas,
+ * mesma planilha), marcada como "Loja física". Depois o gestor marca o pagamento e manda o contrato.
+ */
+export async function criarReservaLoja(entrada: unknown): Promise<{ ok: true; codigo: string } | { ok: false; erro: string }> {
+  const perfil = await exigirModulo("reservas");
+  const admin = createAdminClient();
+  if (!admin) return { ok: false, erro: "Servidor sem configuração." };
+  const codigo = await codigoNovo(admin);
+  const bruto = { ...(entrada as Record<string, unknown>), tipo: "reserva", codigo, origem: "loja", atendente: perfil.nome.slice(0, 30) };
+  const r = reservaSiteSchema.safeParse(bruto);
+  if (!r.success) {
+    const campo = r.error.issues[0]?.path.join(".") ?? "";
+    return { ok: false, erro: `Confira o campo: ${campo || "dados da reserva"}.` };
+  }
+  const res = await registrarReserva(admin, r.data, JSON.stringify(bruto), bruto);
+  if (!res.ok) return { ok: false, erro: res.esgotado ? "Essa viagem está lotada." : "Não foi possível salvar a reserva. Tente de novo." };
+  revalidatePath("/reservas");
+  revalidatePath("/pacotes");
+  return { ok: true, codigo };
+}
+
+/** Cliente que já viajou: CPF ou RG + nascimento trazem o cadastro e a última reserva (só a equipe). */
+export async function buscarCadastroLoja(doc: string, nascimento: string): Promise<Record<string, string> | null> {
+  await exigirModulo("reservas");
+  const d = String(doc ?? "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  if (d.length < 5 || !/^\d{4}-\d{2}-\d{2}$/.test(nascimento)) return null;
+  const admin = createAdminClient();
+  if (!admin) return null;
+  const nascBr = nascimento.split("-").reverse().join("/");
+  const norm = (v: unknown) => String(v ?? "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  const { data: clientes } = await admin.from("clientes").select("nome, cpf, rg, telefone, email, cep, rua, numero, complemento, bairro, cidade, emg_nome, emg_tel").eq("nascimento", nascimento).limit(50);
+  const c = (clientes ?? []).find((x) => norm(x.cpf) === d || norm(x.rg) === d) as Record<string, string | null> | undefined;
+  const { data: rs } = await admin.from("reservas").select("tipo, cpf, dados, recebido_em").eq("dados->>Nascimento", nascBr).order("recebido_em", { ascending: false }).limit(50);
+  const r = (rs ?? []).find((x) => norm(x.cpf ?? (x.dados as Record<string, unknown>)?.CPF) === d || norm((x.dados as Record<string, unknown>)?.RG) === d || (c?.cpf && norm(x.cpf) === norm(c.cpf)));
+  if (!c && !r) return null;
+  const dr = ((r?.dados ?? {}) as Record<string, string>);
+  const e = /^(.*?),\s*([^,]+?)(?:\s+-\s+(.*?))?\s+-\s+([^,]+),\s*(.*?)\s+-\s+CEP\s*([0-9.-]+)\s*$/.exec(dr["Endereço"] ?? "");
+  const pick = (...v: (string | null | undefined)[]) => v.find((x) => x && String(x).trim()) ?? "";
+  return {
+    nome: pick(c?.nome, dr.Nome),
+    cpf: pick(c?.cpf, dr.CPF).replace(/\D/g, ""),
+    rg: pick(c?.rg, dr.RG),
+    telefone: pick(c?.telefone, dr.Telefone),
+    email: pick(c?.email, dr["E-mail"]),
+    cep: pick(c?.cep, e?.[6]),
+    rua: pick(c?.rua, e?.[1]),
+    numero: pick(c?.numero, e?.[2]),
+    complemento: pick(c?.complemento, e?.[3]),
+    bairro: pick(c?.bairro, e?.[4]),
+    cidade: pick(c?.cidade, e?.[5]),
+    emgNome: pick(c?.emg_nome, dr["Emergência (nome)"]),
+    emgTel: pick(c?.emg_tel, dr["Emergência (tel.)"]),
+    embarque: pick(dr.Embarque),
+  };
 }

@@ -83,9 +83,9 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         descricao="Tudo o que entra pelo site chega aqui na hora. Mude o status direto na lista: a planilha (cópia de segurança) recebe a mudança sozinha e prepara a confirmação para o cliente. Os comprovantes (foto ou PDF) são lidos sozinhos e o valor é conferido com o sinal/total."
         acoes={
           <>
-          <a href="https://boraaliexcursoes.com.br/?loja=1#destinos" target="_blank" rel="noopener noreferrer" className="botao-primario" title="Abre o site no modo loja neste aparelho: a reserva entra como feita na loja física">
+          <Link href="/reservas/nova" className="botao-primario" title="Cadastro da reserva feito pela equipe na loja física">
             <Store className="size-4" aria-hidden /> Nova reserva na loja
-          </a>
+          </Link>
           <a href={PLANILHA} target="_blank" rel="noopener noreferrer" className="botao-secundario">
             <FileSpreadsheet className="size-4" aria-hidden /> Abrir a planilha
           </a>
