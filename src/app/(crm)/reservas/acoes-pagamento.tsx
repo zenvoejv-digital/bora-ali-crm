@@ -34,7 +34,8 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
   const [salvando, iniciar] = useTransition();
   const [abrirPrazo, setAbrirPrazo] = useState(false);
   const [data, setData] = useState("");
-  const vencida = status === "Prazo vencido";
+  // cancelada (perdida) é tratada como vencida: volta com comprovante, novo prazo ou pago
+  const vencida = status === "Prazo vencido" || status === "Cancelada";
   const pendente = vencida || status === "Aguardando sinal";
   const temPrazo = pendente || status === "Sinal pago";
 

@@ -202,7 +202,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       comprovanteLeitura: leitura,
       leituraTom: /✓/.test(leitura) ? "ok" : leitura ? "alerta" : "",
       comprovantesCrm: doCrm.length,
-      decidir: c.status !== "Pago" && c.status !== "Cancelada" && texto(d, "_crm_decidir") === "gestor" ? "gestor" : "",
+      decidir: c.status !== "Pago" && texto(d, "_crm_decidir") === "gestor" ? "gestor" : "",
       decidirTexto: texto(d, "_crm_decidir_texto"),
       contratoEnviadoEm: texto(d, "_crm_contrato_enviado_em"),
       comprovanteCrmUrl: doCrm.length ? `/documento/comprovante?c=${encodeURIComponent(codigo)}` : "",

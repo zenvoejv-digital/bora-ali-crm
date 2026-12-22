@@ -84,7 +84,7 @@ export function prazo24h(agora = new Date()): string {
  * o valor que falta para garantir a vaga, com o link do site para pagar e mandar o comprovante.
  */
 export function linkCobrarVencida(status: string, linhas: LinhaReserva[]): string {
-  if (status !== "Prazo vencido") return "";
+  if (status !== "Prazo vencido" && status !== "Cancelada") return "";
   const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
   if (!c) return "";
   const d = c.dados as Record<string, unknown>;

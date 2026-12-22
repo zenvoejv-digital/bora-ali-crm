@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { CODIGO_OK, json, opcoes } from "@/lib/api/cors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chaveConfere, chaveDaReserva, linhasDaReserva, receberComprovante } from "@/lib/reserva-servidor";
-import { ehParte, MAX_COMPROVANTE, TIPOS_COMPROVANTE } from "@/lib/comprovante";
+import { ehParte, MAX_COMPROVANTE, TIPOS_COMPROVANTE, tipoDoComprovante } from "@/lib/comprovante";
 import { linkContratoSite } from "@/lib/contrato";
 import { anotarNaPlanilha } from "@/lib/planilha";
 
@@ -28,14 +28,17 @@ export async function POST(req: Request) {
   const k = await chaveDaReserva(admin, linhas);
   if (!chaveConfere(k, String(x.k ?? ""))) return json({ ok: false, motivo: "link" });
 
-  const m = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(String(x.arquivo ?? ""));
-  if (!m || !TIPOS_COMPROVANTE[m[1]]) return json({ ok: false, motivo: "tipo" });
+  const m = /^data:([a-z]*\/?[a-z0-9.+-]*);base64,([A-Za-z0-9+/=]+)$/.exec(String(x.arquivo ?? ""));
+  if (!m) return json({ ok: false, motivo: "tipo" });
   const bin = atob(m[2]);
   if (bin.length > MAX_COMPROVANTE) return json({ ok: false, motivo: "grande" });
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  // JPG, JPEG, PNG ou PDF pelo conteúdo do arquivo (o celular às vezes manda o tipo errado)
+  const tipo = tipoDoComprovante(m[1], bytes);
+  if (!tipo) return json({ ok: false, motivo: "tipo" });
 
-  const r = await receberComprovante(admin, codigo, bytes, m[1], TIPOS_COMPROVANTE[m[1]], "cliente (site)", "site", ehParte(x.parte) ? x.parte : undefined);
+  const r = await receberComprovante(admin, codigo, bytes, tipo, TIPOS_COMPROVANTE[tipo], "cliente (site)", "site", ehParte(x.parte) ? x.parte : undefined);
   if (!r.ok) return json({ ok: false, motivo: r.motivo });
   after(() => anotarNaPlanilha(codigo, { comprovante_url: `https://crm.boraaliexcursoes.com.br/reservas/${codigo}` }));
   const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));

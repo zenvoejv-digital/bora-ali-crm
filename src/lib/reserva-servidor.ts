@@ -1,4 +1,5 @@
 import "server-only";
+import { STATUS_SEM_VAGA } from "@/lib/viagens";
 
 import { after } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -159,6 +160,16 @@ export async function lerEAnotarComprovante(admin: Admin, codigo: string, caminh
   await anotar(admin, c.id, parte === "restante" ? { _crm_comprovantes: nova, _crm_restante_leitura: conf.texto } : { _crm_comprovantes: nova, _crm_comprovante_leitura: conf.texto });
 }
 
+/** A reserva (com os seus passageiros) ainda cabe na viagem? Sem limite de vagas, cabe. */
+async function cabeNaViagem(admin: Admin, viagemId: string | null, codigo: string, passageiros: number): Promise<boolean> {
+  if (!viagemId) return true;
+  const { data: v } = await admin.from("viagens").select("vagas").eq("id", viagemId).maybeSingle();
+  if (!v?.vagas || v.vagas <= 0) return true;
+  const { data: ls } = await admin.from("reservas").select("codigo, status").eq("viagem_id", viagemId);
+  const usadas = (ls ?? []).filter((l) => l.codigo !== codigo && !STATUS_SEM_VAGA.includes(l.status ?? "")).length;
+  return usadas + passageiros <= v.vagas;
+}
+
 /** Fim do dia (horário de Brasília) de uma data AAAA-MM-DD. */
 function fimDoDia(dataISO: string): string {
   return new Date(`${dataISO}T23:59:00-03:00`).toISOString();
@@ -169,7 +180,9 @@ export async function novoPrazo(admin: Admin, codigo: string, dataISO: string, p
   const linhas = await linhasDaReserva(admin, codigo);
   const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
   if (!c) return { ok: false, mensagem: "Reserva não encontrada." };
-  if (c.status === "Pago" || c.status === "Cancelada") return { ok: false, mensagem: `A reserva está ${c.status}: não tem prazo para mudar.` };
+  if (c.status === "Pago") return { ok: false, mensagem: "A reserva está paga: não tem prazo para mudar." };
+  if ((c.status === "Prazo vencido" || c.status === "Cancelada") && !(await cabeNaViagem(admin, c.viagem_id, codigo, linhas.length)))
+    return { ok: false, mensagem: "A viagem está lotada: não dá para voltar com essa reserva sem liberar vaga." };
   const quando = fimDoDia(dataISO);
   if (Date.parse(quando) < Date.now()) return { ok: false, mensagem: "Escolha uma data de hoje em diante." };
   const sinalPago = c.status === "Sinal pago" || !!(c.dados._crm_pago_em || String(c.dados["Sinal pago em"] ?? ""));
@@ -227,7 +240,7 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   const linhas = await linhasDaReserva(admin, codigo);
   const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
   if (!c) return { ok: false as const, motivo: "reserva" };
-  if (c.status === "Cancelada" && origem === "site") return { ok: false as const, motivo: "cancelada" };
+  // reserva perdida (prazo vencido ou cancelada) volta com o comprovante certo, sem refazer o cadastro
   const agora = new Date();
   let status = c.status ?? "";
   const sinalPago = status === "Sinal pago" || status === "Pago" || !!(c.dados._crm_pago_em || String(c.dados["Sinal pago em"] ?? ""));
@@ -273,8 +286,17 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   );
   const valorTxt = conf.valor != null ? ` de ${conf.valor.toFixed(2).replace(".", ",")}` : "";
   const novo: StatusReserva | null = parte === "sinal" ? (sinalPago ? null : "Sinal pago") : status === "Pago" ? null : "Pago";
+  const voltando = status === "Prazo vencido" || status === "Cancelada";
+  if (novo && novo !== status && voltando && !(await cabeNaViagem(admin, c.viagem_id, codigo, linhas.length))) {
+    // a vaga foi ocupada por outra pessoa enquanto estava vencida: o gestor decide (vaga extra, lista de espera, devolver)
+    await anotar(admin, c.id, {
+      _crm_decidir: "gestor",
+      _crm_decidir_texto: `Comprovante ${onde} em ${quando}: ${conf.texto} Mas a viagem está lotada: a reserva não voltou sozinha.`,
+    });
+    return { ok: true as const, status, caminho, parte: undefined, leitura: `${conf.texto} A viagem está lotada: a reserva não voltou sozinha.` };
+  }
   if (novo && novo !== status) {
-    await mudarStatus(admin, codigo, novo, por, `${NOME_PARTE[parte][0].toUpperCase()}${NOME_PARTE[parte].slice(1)} pago: comprovante${valorTxt} ${onde} em ${quando}${achou ? " (valor lido)" : ""}${status === "Prazo vencido" ? ", depois do prazo" : ""}: conferir no Bradesco`);
+    await mudarStatus(admin, codigo, novo, por, `${NOME_PARTE[parte][0].toUpperCase()}${NOME_PARTE[parte].slice(1)} pago: comprovante${valorTxt} ${onde} em ${quando}${achou ? " (valor lido)" : ""}${status === "Prazo vencido" ? ", depois do prazo" : status === "Cancelada" ? ", reserva estava cancelada e voltou" : ""}: conferir no Bradesco`);
     status = novo;
   }
   return { ok: true as const, status, caminho, parte, leitura: conf.texto };

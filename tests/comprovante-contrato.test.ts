@@ -148,3 +148,14 @@ describe("cobrar reserva vencida", () => {
     expect(linkCobrarVencida("Pago", [l])).toBe("");
   });
 });
+
+import { tipoDoComprovante } from "@/lib/comprovante";
+describe("tipo do comprovante pelo conteúdo", () => {
+  it("reconhece JPG, PNG e PDF mesmo com o tipo errado", () => {
+    expect(tipoDoComprovante("application/octet-stream", new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(tipoDoComprovante("", new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe("image/png");
+    expect(tipoDoComprovante("image/jpeg", new Uint8Array([0x25, 0x50, 0x44, 0x46]))).toBe("application/pdf");
+    expect(tipoDoComprovante("image/jpg", new Uint8Array([1, 2, 3]))).toBe("image/jpeg");
+    expect(tipoDoComprovante("text/plain", new Uint8Array([1, 2, 3]))).toBe("");
+  });
+});

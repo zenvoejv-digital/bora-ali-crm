@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirModulo } from "@/lib/sessao";
 import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
 import { anotar, excluirReservaPerdida, linhasDaReserva, mudarStatus, novoPrazo, receberComprovante } from "@/lib/reserva-servidor";
-import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE } from "@/lib/comprovante";
+import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE, tipoDoComprovante } from "@/lib/comprovante";
 
 /**
  * Muda o status da reserva no CRM (todos os passageiros) e leva para a planilha, que confirma a reserva
@@ -54,16 +54,19 @@ export async function anexarComprovante(_: { ok: boolean; mensagem: string } | n
   const arq = dados.get("arquivo");
   if (!CODIGO.test(codigo)) return { ok: false, mensagem: "Reserva inválida." };
   if (!(arq instanceof File) || !arq.size) return { ok: false, mensagem: "Escolha a foto ou o PDF do comprovante." };
-  const ext = TIPOS_COMPROVANTE[arq.type];
-  if (!ext) return { ok: false, mensagem: "Envie foto (JPG, PNG, WEBP) ou PDF." };
   if (arq.size > MAX_COMPROVANTE) return { ok: false, mensagem: "Arquivo grande demais (máximo 8 MB)." };
+  const bytesArq = new Uint8Array(await arq.arrayBuffer());
+  // JPG, JPEG, PNG ou PDF: o tipo vem do conteúdo (celular às vezes manda o tipo errado)
+  const tipo = tipoDoComprovante(arq.type, bytesArq);
+  const ext = TIPOS_COMPROVANTE[tipo];
+  if (!ext) return { ok: false, mensagem: "Envie foto (JPG, JPEG, PNG) ou PDF." };
   const supabase = await createClient();
   const { data: vis } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
   if (!vis?.length) return { ok: false, mensagem: "Reserva não encontrada." };
   const admin = createAdminClient();
   if (!admin) return { ok: false, mensagem: "Servidor sem configuração." };
   const parteTxt = String(dados.get("parte") ?? "");
-  const r = await receberComprovante(admin, codigo, new Uint8Array(await arq.arrayBuffer()), arq.type, ext, perfil.nome, "crm", ehParte(parteTxt) ? parteTxt : undefined);
+  const r = await receberComprovante(admin, codigo, bytesArq, tipo, ext, perfil.nome, "crm", ehParte(parteTxt) ? parteTxt : undefined);
   revalidatePath(`/reservas/${codigo}`);
   revalidatePath("/reservas");
   revalidatePath("/clientes/[id]", "page");

@@ -10,6 +10,23 @@ export const TIPOS_COMPROVANTE: Record<string, string> = {
 };
 export const MAX_COMPROVANTE = 8 * 1024 * 1024;
 
+/**
+ * Tipo do comprovante pelo conteúdo do arquivo (JPG/JPEG, PNG, WEBP, HEIC ou PDF), mesmo quando o
+ * celular manda o tipo errado ou vazio ("image/jpg", "application/octet-stream"…). Devolve o tipo certo ou "".
+ */
+export function tipoDoComprovante(tipoDito: string, bytes: Uint8Array): string {
+  const b = bytes;
+  const tem = (i: number, ...v: number[]) => v.every((x, j) => b[i + j] === x);
+  if (tem(0, 0x25, 0x50, 0x44, 0x46)) return "application/pdf"; // %PDF
+  if (tem(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (tem(0, 0x89, 0x50, 0x4e, 0x47)) return "image/png";
+  if (tem(0, 0x52, 0x49, 0x46, 0x46) && tem(8, 0x57, 0x45, 0x42, 0x50)) return "image/webp"; // RIFF....WEBP
+  if (tem(4, 0x66, 0x74, 0x79, 0x70) && /^(heic|heix|mif1|msf1|hevc)$/.test(String.fromCharCode(...b.slice(8, 12)))) return "image/heic";
+  const t = tipoDito.toLowerCase();
+  if (t === "image/jpg" || t === "image/pjpeg") return "image/jpeg";
+  return TIPOS_COMPROVANTE[t] ? t : "";
+}
+
 /** Todos os valores em reais do texto ("R$ 1.300,00", "R$250,00", "Valor: 250,00"). */
 export function valoresDoTexto(texto: string): number[] {
   const out = new Set<number>();
