@@ -5,7 +5,7 @@ import { CircleCheck, MessageCircle } from "lucide-react";
 import { marcarCobrancaResolvida, registrarCobranca } from "./actions";
 
 /** Botão que abre o WhatsApp com a cobrança e põe a reserva na aba "A resolver". */
-export function BotaoCobrar({ codigo, tipo, href, children, className }: { codigo: string; tipo: "restante" | "total"; href: string; children: React.ReactNode; className?: string }) {
+export function BotaoCobrar({ codigo, tipo, href, children, className }: { codigo: string; tipo: "restante" | "total" | "sinal"; href: string; children: React.ReactNode; className?: string }) {
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => void registrarCobranca(codigo, tipo)} className={className ?? "botao-primario text-sm"}>
       <MessageCircle className="size-4" aria-hidden /> {children}

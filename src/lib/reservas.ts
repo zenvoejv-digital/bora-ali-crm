@@ -64,7 +64,7 @@ export type Reserva = {
   /** quando o gestor mandou o contrato pelo WhatsApp (o botão fica travado por 2 horas) */
   contratoEnviadoEm: string;
   /** última cobrança mandada pelo botão; "aResolver": ainda na mesma situação de quando foi cobrada */
-  cobranca: { em: string; tipo: "restante" | "total" | "vencida"; status: string; por: string } | null;
+  cobranca: { em: string; tipo: "restante" | "total" | "sinal" | "vencida"; status: string; por: string } | null;
   aResolver: boolean;
   /** comprovantes guardados no CRM (enviados no site ou anexados pela equipe) */
   comprovantesCrm: number;

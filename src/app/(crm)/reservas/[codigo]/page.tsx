@@ -10,7 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { chaveDaReserva, linhasDaReserva, viagemDa, type ComprovanteGuardado } from "@/lib/reserva-servidor";
 import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, quitarAte } from "@/lib/contrato";
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
-import { destinatario, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
+import { destinatario, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarSinal, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { BotaoCobrar } from "../cobranca";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
@@ -134,6 +134,11 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
               {status === "Sinal pago" && tel ? (
                 <BotaoCobrar codigo={codigo} tipo="restante" href={linkWa(tel, mensagemCobrarRestante(c, quitar, k))} className="botao-secundario">
                   Cobrar restante
+                </BotaoCobrar>
+              ) : null}
+              {["Aguardando sinal", "Prazo vencido"].includes(status) && tel && !/^Valor total/.test(String(d["Pagar agora"] ?? "")) ? (
+                <BotaoCobrar codigo={codigo} tipo="sinal" href={linkWa(tel, mensagemCobrarSinal(c, k))} className="botao-secundario">
+                  Cobrar sinal
                 </BotaoCobrar>
               ) : null}
               {["Aguardando sinal", "Prazo vencido"].includes(status) && tel ? (

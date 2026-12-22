@@ -167,9 +167,9 @@ export async function registrarEnvioContrato(codigo: string): Promise<{ ok: bool
  * Cobrança mandada pelo botão (restante, valor inteiro ou vencida): a reserva vai para a aba "A resolver"
  * até a situação mudar (comprovante lido, pago, cancelada) ou o gestor marcar como resolvida.
  */
-export async function registrarCobranca(codigo: string, tipo: "restante" | "total" | "vencida"): Promise<{ ok: boolean }> {
+export async function registrarCobranca(codigo: string, tipo: "restante" | "total" | "sinal" | "vencida"): Promise<{ ok: boolean }> {
   const perfil = await exigirModulo("reservas");
-  if (!CODIGO.test(codigo) || !["restante", "total", "vencida"].includes(tipo)) return { ok: false };
+  if (!CODIGO.test(codigo) || !["restante", "total", "sinal", "vencida"].includes(tipo)) return { ok: false };
   const supabase = await createClient();
   const { data } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
   if (!data?.length) return { ok: false };

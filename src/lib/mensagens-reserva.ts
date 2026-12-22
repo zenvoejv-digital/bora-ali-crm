@@ -8,7 +8,11 @@ export function telWa(tel: unknown): string {
   return /^55\d{10,11}$/.test(t) ? t : "";
 }
 export const linkWa = (tel: string, texto: string) => (tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto)}` : "");
-const primeiro = (n: unknown) => String(n ?? "").trim().split(/\s+/)[0] ?? "";
+const primeiro = (n: unknown) => {
+  const p = String(n ?? "").trim().split(/\s+/)[0] ?? "";
+  // "ISABELE" → "Isabele" (nome digitado todo em maiúsculas)
+  return p && p === p.toUpperCase() ? p.charAt(0) + p.slice(1).toLowerCase() : p;
+};
 
 /**
  * Para quem vão as mensagens, o contrato e a confirmação da reserva: o contratante, ou,
@@ -44,34 +48,89 @@ export function mensagemConfirmacao(linhas: LinhaReserva[], k: string): { tel: s
   return { tel: para.tel, texto };
 }
 
+/** Forma de pagamento escolhida, no mesmo formato do resumo que chega no WhatsApp ao reservar. */
+export function textoPagamento(d: Record<string, unknown>): string {
+  const forma = String(d.Pagamento ?? "").trim() || "Pix";
+  const parc = Number(String(d.Parcelas ?? "").replace(/\D/g, "")) || 1;
+  const total = numeroBr(d["Total da reserva"]);
+  const sinal = numeroBr(d["Sinal (50%)"]);
+  const quita = /^Valor total/.test(String(d["Pagar agora"] ?? ""));
+  return `${/cr[eé]dito/i.test(forma) && parc > 1 ? `Cartão de crédito em ${parc}x` : forma} · ` +
+    (quita ? `valor total (${brl(total)})` : `sinal de 50% (${brl(sinal)}), restante até 10 dias antes`);
+}
+
+/**
+ * Mensagem de cobrança no formato do resumo da reserva: nome, código, WhatsApp, viagem, valor e pagamento,
+ * depois quanto falta agora, o Pix copia e cola desse valor e o link para mandar o comprovante no site.
+ */
+function mensagemCobranca(c: LinhaReserva, o: { titulo: string; falta: number; ate?: string; txid: string; k: string; valor?: "total"; extra?: string }): string {
+  const d = c.dados as Record<string, unknown>;
+  const para = destinatario(c);
+  const linhas = [
+    `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA} 💙🧡`,
+    "",
+    `*${o.titulo}*`,
+    `Nome: ${String(d.Nome ?? c.nome ?? "").trim()}`,
+    `Código: ${c.codigo}`,
+    `WhatsApp: ${String(d.Telefone ?? "").trim()}`,
+    `Viagem: ${[d.Destino, d.Data].filter(Boolean).join(" · ")}`,
+    `Valor: ${brl(numeroBr(d["Total da reserva"]))}`,
+    `Pagamento: ${textoPagamento(d)}`,
+    "",
+    `*Falta pagar agora: ${brl(o.falta)}*${o.ate ? ` (até ${o.ate})` : ""}`,
+  ];
+  if (o.extra) linhas.push(o.extra);
+  return linhas.join("\n") + blocoPix(o.falta, o.txid) +
+    (o.k ? `\n\nDepois de pagar, envie o comprovante pelo site (a reserva é confirmada na hora):\n${linkPagarSite(c.codigo, o.k, o.valor)}` : "\n\nDepois de pagar, é só mandar o comprovante por aqui.");
+}
+
+/** Prazo do sinal gravado na reserva ("23/12 às 17:35"), ou vazio. */
+function prazoDoSinal(d: Record<string, unknown>): string {
+  const iso = String(d._crm_prazo ?? "");
+  const dt = iso ? new Date(iso) : null;
+  if (dt && !isNaN(dt.getTime())) {
+    const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(dt);
+    const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(dt);
+    return `${dia} às ${hora}`;
+  }
+  const t = String(d["Prazo do sinal"] ?? "").trim();
+  const m = /^(\d{2}\/\d{2})\/\d{4}\s+(\d{1,2}:\d{2})/.exec(t);
+  return m ? `${m[1]} às ${m[2]}` : t;
+}
+
 export function mensagemCobrarRestante(c: LinhaReserva, quitarAte: Date | null, k = ""): string {
   const d = c.dados;
   const resta = numeroBr(d["Total da reserva"]) - numeroBr(d["Sinal (50%)"]);
-  const para = destinatario(c);
-  return `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA}. Passando para lembrar do restante da ${para.menor ? `reserva de ${primeiro(para.menor)}` : "sua reserva"} ${c.codigo} (${d.Destino}, ${d.Data}): ${brl(resta)}${quitarAte ? `, até ${fmtDataSP(quitarAte)}` : ""}.` +
-    blocoPix(resta, `${c.codigo}R`) +
-    (k ? `\n\nDepois de pagar, envie o comprovante direto no site (a reserva fica quitada na hora): ${linkPagarSite(c.codigo, k)}` : "\n\nAssim que pagar, é só mandar o comprovante por aqui.") + " 😊";
+  return mensagemCobranca(c, { titulo: "Restante da sua reserva", falta: resta, ate: quitarAte ? fmtDataSP(quitarAte) : "", txid: `${c.codigo}R`, k, extra: "Sinal já recebido ✓ Falta só o restante para a viagem ficar quitada." });
 }
 
 /** Cobrança do valor inteiro da reserva (ainda sem sinal): o cliente paga tudo de uma vez pelo site. */
 export function mensagemCobrarTotal(c: LinhaReserva, k = ""): string {
-  const d = c.dados;
-  const total = numeroBr(d["Total da reserva"]);
-  const para = destinatario(c);
-  return `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA}. Sobre a ${para.menor ? `reserva de ${primeiro(para.menor)}` : "sua reserva"} ${c.codigo} (${d.Destino}, ${d.Data}): o valor total é ${brl(total)}.` +
-    blocoPix(total, c.codigo) +
-    (k ? `\n\nDepois de pagar, envie o comprovante direto no site, que a reserva fica quitada na hora: ${linkPagarSite(c.codigo, k, "total")}` : "\n\nAssim que pagar, é só mandar o comprovante por aqui.") + " 😊";
+  const d = c.dados as Record<string, unknown>;
+  return mensagemCobranca(c, { titulo: "Sua reserva", falta: numeroBr(d["Total da reserva"]), ate: prazoDoSinal(d), txid: c.codigo, k, valor: "total" });
 }
 
-/** Botões de cobrança da reserva: restante (sinal já pago) ou valor inteiro (ainda sem sinal). */
-export function linksCobranca(status: string, c: LinhaReserva | undefined, quitarAte: Date | null, k = ""): { restante: string; total: string } {
-  if (!c) return { restante: "", total: "" };
+/** Cobrança do sinal (reserva aguardando, cliente escolheu pagar o sinal agora). */
+export function mensagemCobrarSinal(c: LinhaReserva, k = ""): string {
+  const d = c.dados as Record<string, unknown>;
+  return mensagemCobranca(c, { titulo: "Sua reserva", falta: numeroBr(d["Sinal (50%)"]), ate: prazoDoSinal(d), txid: c.codigo, k, extra: "Com o sinal pago, a sua vaga fica garantida." });
+}
+
+/** Botões de cobrança: restante (sinal pago), sinal (aguardando, se escolheu sinal) ou valor inteiro (sem sinal). */
+export function linksCobranca(status: string, c: LinhaReserva | undefined, quitarAte: Date | null, k = ""): { restante: string; total: string; sinal: string } {
+  const vazio = { restante: "", total: "", sinal: "" };
+  if (!c) return vazio;
   const tel = destinatario(c).tel;
-  if (!tel) return { restante: "", total: "" };
-  const restante = numeroBr(c.dados["Total da reserva"]) - numeroBr(c.dados["Sinal (50%)"]);
+  if (!tel) return vazio;
+  const d = c.dados as Record<string, unknown>;
+  const total = numeroBr(d["Total da reserva"]);
+  const sinal = numeroBr(d["Sinal (50%)"]);
+  const quita = /^Valor total/.test(String(d["Pagar agora"] ?? ""));
+  const semSinal = ["Aguardando sinal", "Prazo vencido"].includes(status);
   return {
-    restante: status === "Sinal pago" && restante > 0 ? linkWa(tel, mensagemCobrarRestante(c, quitarAte, k)) : "",
-    total: ["Aguardando sinal", "Prazo vencido"].includes(status) && numeroBr(c.dados["Total da reserva"]) > 0 ? linkWa(tel, mensagemCobrarTotal(c, k)) : "",
+    restante: status === "Sinal pago" && total - sinal > 0 ? linkWa(tel, mensagemCobrarRestante(c, quitarAte, k)) : "",
+    total: semSinal && total > 0 ? linkWa(tel, mensagemCobrarTotal(c, k)) : "",
+    sinal: semSinal && !quita && sinal > 0 ? linkWa(tel, mensagemCobrarSinal(c, k)) : "",
   };
 }
 
@@ -120,13 +179,17 @@ export function linkCobrarVencida(status: string, linhas: LinhaReserva[]): strin
   const quitaJa = /^Valor total/.test(String(d["Pagar agora"] ?? ""));
   const valor = sinalPago ? total - sinal : quitaJa || !sinal ? total : sinal;
   const k = String(d._crm_k ?? "");
-  const reserva = `${c.codigo} · ${d.Destino ?? ""}${d.Data ? `, ${d.Data}` : ""}`;
   const linkExtra = String(d["Link de pagamento"] ?? "").trim();
   const texto =
-    `Olá, ${primeiro(para.nome)}! Aqui é da ${NOME_AGENCIA}. ${para.menor ? `Há uma reserva de ${primeiro(para.menor)}` : "Você tem uma reserva"} em aberto (${reserva}) com a gente, no valor de ${brl(valor)}. ` +
-    `Para ter ${para.menor ? "a vaga" : "sua vaga"}, finalize o pagamento em até 24 horas (até ${PRAZO_COBRANCA}) e envie o comprovante no site.` +
-    blocoPix(valor, sinalPago ? `${c.codigo}R` : c.codigo) +
-    (k ? `\n\n💳 Envio do comprovante (e o Pix de novo, se precisar):\n${linkPagarSite(c.codigo, k)}` : "") +
+    mensagemCobranca(c, {
+      titulo: `Reserva em aberto${para.menor ? ` de ${primeiro(para.menor)}` : ""}`,
+      falta: valor,
+      ate: PRAZO_COBRANCA,
+      txid: sinalPago ? `${c.codigo}R` : c.codigo,
+      k,
+      valor: !sinalPago && (quitaJa || !sinal) ? "total" : undefined,
+      extra: `O prazo encerrou. Para ter ${para.menor ? "a vaga" : "sua vaga"}, pague em até 24 horas e envie o comprovante.`,
+    }) +
     (/^https:\/\//.test(linkExtra) ? `\n\nOu pague pelo link: ${linkExtra}` : "");
   return linkWa(para.tel, texto);
 }

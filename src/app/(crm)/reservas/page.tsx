@@ -27,6 +27,8 @@ function propsCobranca(r: Reserva) {
     rotuloRestante: cob.restante ? formatarMoeda(r.restante) : "",
     // sem sinal e ainda no prazo: valor inteiro; vencida já tem "Cobrar no WhatsApp"
     cobrarTotal: r.status === "Aguardando sinal" ? cob.total : "",
+    cobrarSinal: r.status === "Aguardando sinal" ? cob.sinal : "",
+    rotuloSinal: r.status === "Aguardando sinal" && cob.sinal ? formatarMoeda(r.total / 2) : "",
     rotuloTotal: r.status === "Aguardando sinal" && cob.total ? formatarMoeda(r.total) : "",
   };
 }
@@ -197,7 +199,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                   </div>
                   <p className="mt-1.5 text-xs text-violet-900">
-                    <b>{cb.tipo === "restante" ? `Cobrado o restante (${formatarMoeda(r.restante)})` : cb.tipo === "total" ? `Cobrado o valor inteiro (${formatarMoeda(r.total)})` : "Cobrada a reserva vencida"}</b>
+                    <b>{cb.tipo === "restante" ? `Cobrado o restante (${formatarMoeda(r.restante)})` : cb.tipo === "total" ? `Cobrado o valor inteiro (${formatarMoeda(r.total)})` : cb.tipo === "sinal" ? `Cobrado o sinal (${formatarMoeda(r.total / 2)})` : "Cobrada a reserva vencida"}</b>
                     {" "}· {dias <= 0 ? "hoje" : dias === 1 ? "ontem" : `há ${dias} dias`} ({formatarData(cb.em)}){cb.por ? ` por ${primeiroNome(cb.por)}` : ""}
                   </p>
                   {r.comprovanteLeitura ? (

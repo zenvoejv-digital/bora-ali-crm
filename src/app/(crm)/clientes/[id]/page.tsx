@@ -193,12 +193,17 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                   ) : null}
                   {(() => {
                     const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""));
-                    if (!cob.restante && !cob.total) return null;
+                    if (!cob.restante && !cob.total && !cob.sinal) return null;
                     return (
                       <div className="flex w-full flex-wrap items-center gap-2 pt-1">
                         {cob.restante ? (
                           <BotaoCobrar codigo={r.codigo} tipo="restante" href={cob.restante}>
                             Cobrar restante · {formatarMoeda(r.restante)}{r.quitarAteData ? ` até ${formatarData(r.quitarAteData)}` : ""}
+                          </BotaoCobrar>
+                        ) : null}
+                        {cob.sinal ? (
+                          <BotaoCobrar codigo={r.codigo} tipo="sinal" href={cob.sinal}>
+                            Cobrar sinal · {formatarMoeda(r.total / 2)}
                           </BotaoCobrar>
                         ) : null}
                         {cob.total ? (
