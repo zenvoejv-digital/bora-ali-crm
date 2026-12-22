@@ -6,6 +6,8 @@ import type { LinhaReserva } from "@/lib/contrato";
 export type Passageiro = {
   codigo: string; status: string; nome: string; rg: string; cpf: string; nascimento: string; idade: number | null; telefone: string;
   embarque: string; emergencia: string; menor: boolean; autorizacao: "nao_precisa" | "entregue" | "a_entregar" | "pendente" | null;
+  /** organização por reserva: o contratante primeiro e os acompanhantes dele logo abaixo */
+  contratante: boolean; ordem: number; nomeContratante: string; embarqueGrupo: string; tamanhoGrupo: number;
 };
 
 export function listaDeEmbarque(linhas: LinhaReserva[]): Passageiro[] {
@@ -17,6 +19,10 @@ export function listaDeEmbarque(linhas: LinhaReserva[]): Passageiro[] {
   const out: Passageiro[] = [];
   for (const [, ls] of porReserva) {
     const aut = new Map(autorizacoesDaReserva(ls).map((a) => [a.ordem, a]));
+    const c = ls.find((l) => /^Contratante/.test(l.tipo ?? "")) ?? [...ls].sort((a, b) => a.ordem - b.ordem)[0];
+    const dc = (c?.dados ?? {}) as Record<string, unknown>;
+    const nomeContratante = String(dc.Nome ?? c?.nome ?? "");
+    const embarqueGrupo = String(dc.Embarque ?? "");
     for (const l of ls) {
       const d = l.dados as Record<string, unknown>;
       const a = aut.get(l.ordem);
@@ -26,8 +32,12 @@ export function listaDeEmbarque(linhas: LinhaReserva[]): Passageiro[] {
         embarque: String(d.Embarque ?? ""), emergencia: [d["Emergência (nome)"], d["Emergência (tel.)"]].filter(Boolean).join(" - "),
         menor: !!a,
         autorizacao: !a ? null : !a.exigir ? "nao_precisa" : a.pendente.length ? "pendente" : a.entregue ? "entregue" : "a_entregar",
+        contratante: l === c, ordem: l.ordem, nomeContratante, embarqueGrupo: embarqueGrupo || String(d.Embarque ?? ""), tamanhoGrupo: ls.length,
       });
     }
   }
-  return out.sort((a, b) => a.embarque.localeCompare(b.embarque) || a.nome.localeCompare(b.nome));
+  // por ponto de embarque do grupo → contratante (A-Z) → contratante primeiro, depois os acompanhantes na ordem da reserva
+  return out.sort((a, b) =>
+    a.embarqueGrupo.localeCompare(b.embarqueGrupo) || a.nomeContratante.localeCompare(b.nomeContratante) || a.codigo.localeCompare(b.codigo) ||
+    Number(b.contratante) - Number(a.contratante) || a.ordem - b.ordem);
 }

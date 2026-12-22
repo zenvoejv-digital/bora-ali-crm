@@ -295,8 +295,11 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         const aguardando = v.reservas.filter((r) => r.status === "Aguardando sinal").flatMap((r) => r.passageiros.filter((p) => p.status !== "Cancelada").map((p) => ({ r, p })));
         const nomeDe = (p: Reserva["contratante"]) => String(p.dados?.Nome ?? p.nome ?? "").trim();
         const embDe = (p: Reserva["contratante"]) => String(p.dados?.Embarque ?? p.embarque ?? "").trim() || "Sem ponto de embarque";
-        const porEmbarque = new Map<string, typeof conf>();
-        for (const x of conf) porEmbarque.set(embDe(x.p), [...(porEmbarque.get(embDe(x.p)) ?? []), x]);
+        // por ponto de embarque do contratante; dentro, cada reserva junta (contratante e acompanhantes)
+        const reservasConf = v.reservas.filter((r) => r.status === "Pago" || r.status === "Sinal pago");
+        const porEmbarque = new Map<string, Reserva[]>();
+        for (const r of reservasConf) porEmbarque.set(embDe(r.contratante), [...(porEmbarque.get(embDe(r.contratante)) ?? []), r]);
+        const ordemPax = (r: Reserva) => [...r.passageiros].filter((p) => p.status !== "Cancelada").sort((a, b) => Number(/^Contratante/.test(b.tipo ?? "")) - Number(/^Contratante/.test(a.tipo ?? "")) || a.ordem - b.ordem);
         return (
           <section id="confirmados" className="cartao mb-4 scroll-mt-36 border-l-4 border-l-primaria p-5" aria-label={`Confirmados em ${v.destino}`}>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -310,28 +313,42 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
             </div>
             {conf.length ? (
               <div className="grid gap-4 md:grid-cols-2">
-                {[...porEmbarque.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([emb, xs]) => (
+                {[...porEmbarque.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([emb, rs]) => (
                   <div key={emb}>
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{emb} · {xs.length}</p>
-                    <ol className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
-                      {xs.map(({ r, p }) => {
-                        const contratante = /^Contratante/.test(p.tipo ?? "");
+                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">🚌 {emb} · {rs.reduce((t, r) => t + ordemPax(r).length, 0)} pessoas · {rs.length} reserva{rs.length === 1 ? "" : "s"}</p>
+                    <ul className="space-y-2">
+                      {[...rs].sort((a, b) => nomeDe(a.contratante).localeCompare(nomeDe(b.contratante))).map((r) => {
+                        const ps = ordemPax(r);
                         return (
-                          <li key={`${r.codigo}-${p.ordem}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-3 py-2 text-sm">
-                            <span className="min-w-0">
-                              <span className="font-medium text-slate-900">{nomeDe(p)}</span>
-                              <span className="text-xs text-slate-500"> · {contratante ? "contratante" : `com ${primeiroNome(nomeDe(r.contratante))}`}</span>
-                            </span>
-                            <span className="flex items-center gap-2 text-xs">
-                              <Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo}</Link>
-                              <span className={clsx("selo", r.status === "Pago" ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800")}>
-                                {r.status === "Pago" || r.restante <= 0 ? "Pago" : `Falta ${formatarMoeda(r.restante)}`}
+                          <li key={r.codigo} className="overflow-hidden rounded-xl ring-1 ring-slate-200">
+                            <div className="flex flex-wrap items-center justify-between gap-2 bg-sky-50/70 px-3 py-2">
+                              <span className="min-w-0 text-sm">
+                                <span className="font-semibold text-slate-900">{nomeDe(r.contratante)}</span>
+                                <span className="ml-1.5 rounded bg-primaria px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Contratante</span>
+                                {ps.length > 1 ? <span className="ml-1.5 text-xs text-slate-500">+ {ps.length - 1} acompanhante{ps.length > 2 ? "s" : ""}</span> : null}
                               </span>
-                            </span>
+                              <span className="flex items-center gap-2 text-xs">
+                                <Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo}</Link>
+                                <span className={clsx("selo", r.status === "Pago" || r.restante <= 0 ? "bg-emerald-100 text-emerald-800" : "bg-sky-100 text-sky-800")}>
+                                  {r.status === "Pago" || r.restante <= 0 ? "Pago" : `Falta ${formatarMoeda(r.restante)}`}
+                                </span>
+                              </span>
+                            </div>
+                            {ps.length > 1 ? (
+                              <ol className="divide-y divide-slate-100 bg-white">
+                                {ps.filter((p) => !/^Contratante/.test(p.tipo ?? "")).map((p) => (
+                                  <li key={p.ordem} className="flex items-center gap-2 px-3 py-1.5 pl-6 text-sm text-slate-700">
+                                    <span className="text-slate-400" aria-hidden>↳</span> {nomeDe(p)}
+                                    <span className="text-xs text-slate-400">acompanhante</span>
+                                    {embDe(p) !== emb && embDe(p) !== "Sem ponto de embarque" ? <span className="text-xs font-semibold text-orange-700">embarca em {embDe(p)}</span> : null}
+                                  </li>
+                                ))}
+                              </ol>
+                            ) : null}
                           </li>
                         );
                       })}
-                    </ol>
+                    </ul>
                   </div>
                 ))}
               </div>
