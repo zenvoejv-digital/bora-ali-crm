@@ -83,6 +83,13 @@ export type Viagem = {
   confirmados: number;
   aguardando: number;
   receita: number;
+  /** situação do pagamento, em pessoas (passageiros) e reservas */
+  pagos: number;
+  faltaSinal: { pessoas: number; reservas: number };
+  faltaQuitar: { pessoas: number; reservas: number; valor: number };
+  vencidos: { pessoas: number; reservas: number };
+  /** quanto ainda falta entrar: viagem inteira de quem não deu sinal + restante de quem deu */
+  aReceber: number;
 };
 
 export const STATUS_RESERVA = ["Aguardando sinal", "Sinal pago", "Pago", "Prazo vencido", "Cancelada"] as const;
@@ -247,8 +254,28 @@ export async function listarReservas(filtro?: { clienteIds?: number[] }): Promis
 export function agruparViagens(reservas: Reserva[]): Viagem[] {
   const m = new Map<string, Viagem>();
   for (const r of reservas) {
-    const v = m.get(r.viagemId) ?? { id: r.viagemId, destino: r.destino, data: r.dataViagem, reservas: [], passageiros: 0, confirmados: 0, aguardando: 0, receita: 0 };
+    const v = m.get(r.viagemId) ?? {
+      id: r.viagemId, destino: r.destino, data: r.dataViagem, reservas: [], passageiros: 0, confirmados: 0, aguardando: 0, receita: 0,
+      pagos: 0, faltaSinal: { pessoas: 0, reservas: 0 }, faltaQuitar: { pessoas: 0, reservas: 0, valor: 0 }, vencidos: { pessoas: 0, reservas: 0 }, aReceber: 0,
+    };
     v.reservas.push(r);
+    const pessoas = r.passageiros.filter((p) => p.status !== "Cancelada").length || r.passageiros.length;
+    if (r.status === "Pago") v.pagos += pessoas;
+    else if (r.status === "Sinal pago") {
+      if (r.restante > 0) {
+        v.faltaQuitar.pessoas += pessoas;
+        v.faltaQuitar.reservas += 1;
+        v.faltaQuitar.valor += r.restante;
+        v.aReceber += r.restante;
+      } else v.pagos += pessoas;
+    } else if (r.status === "Aguardando sinal") {
+      v.faltaSinal.pessoas += pessoas;
+      v.faltaSinal.reservas += 1;
+      v.aReceber += r.total;
+    } else if (r.status === "Prazo vencido") {
+      v.vencidos.pessoas += pessoas;
+      v.vencidos.reservas += 1;
+    }
     if (!SEM_VAGA.includes(r.status)) {
       v.passageiros += r.passageiros.length;
       if (r.status === "Pago" || r.status === "Sinal pago") {

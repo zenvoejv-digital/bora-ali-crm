@@ -303,6 +303,29 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                 return n ? <span className="inline-flex items-center gap-1 font-medium text-orange-700"><Baby className="size-3.5" aria-hidden /> {n} menor{n === 1 ? "" : "es"}</span> : null;
               })()}
             </div>
+            {/* quem falta pagar: dar sinal, quitar o restante, prazo vencido */}
+            <div className="mt-3 grid grid-cols-3 gap-1.5 text-center text-xs" aria-label="Situação do pagamento">
+              <div className={clsx("rounded-lg px-1.5 py-1.5", v.faltaSinal.pessoas ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200" : "bg-slate-50 text-slate-400")}>
+                <p className="text-base font-bold leading-tight">{v.faltaSinal.pessoas}</p>
+                <p className="leading-tight">falta{v.faltaSinal.pessoas === 1 ? "" : "m"} dar sinal</p>
+                {v.faltaSinal.reservas ? <p className="mt-0.5 text-[10px] opacity-75">{v.faltaSinal.reservas} reserva{v.faltaSinal.reservas === 1 ? "" : "s"}</p> : null}
+              </div>
+              <div className={clsx("rounded-lg px-1.5 py-1.5", v.faltaQuitar.pessoas ? "bg-sky-50 text-sky-900 ring-1 ring-sky-200" : "bg-slate-50 text-slate-400")}>
+                <p className="text-base font-bold leading-tight">{v.faltaQuitar.pessoas}</p>
+                <p className="leading-tight">falta{v.faltaQuitar.pessoas === 1 ? "" : "m"} quitar</p>
+                {v.faltaQuitar.reservas ? <p className="mt-0.5 text-[10px] opacity-75">{formatarMoeda(v.faltaQuitar.valor)}</p> : null}
+              </div>
+              <div className={clsx("rounded-lg px-1.5 py-1.5", v.pagos ? "bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200" : "bg-slate-50 text-slate-400")}>
+                <p className="text-base font-bold leading-tight">{v.pagos}</p>
+                <p className="leading-tight">pago{v.pagos === 1 ? "" : "s"}</p>
+              </div>
+            </div>
+            {v.aReceber > 0 || v.vencidos.pessoas ? (
+              <p className="mt-2 flex flex-wrap gap-x-3 text-xs text-slate-500">
+                {v.aReceber > 0 ? <span>Falta receber <strong className="text-slate-800">{formatarMoeda(v.aReceber)}</strong></span> : null}
+                {v.vencidos.pessoas ? <span className="font-medium text-red-700">{v.vencidos.pessoas} com prazo vencido</span> : null}
+              </p>
+            ) : null}
           </Link>
         ))}
         {viagens.length === 0 ? <p className="text-sm text-slate-400">Nenhuma viagem com reserva ainda.</p> : null}
