@@ -85,7 +85,6 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
     if (!v) faltam.push("viagem");
     if (f.nome.trim().length < 2) faltam.push("nome");
     if (!cpfValido(f.cpf)) faltam.push("CPF válido");
-    if (!f.rg.trim()) faltam.push("RG");
     if (!f.nasc) faltam.push("nascimento");
     if (f.tel.replace(/\D/g, "").length < 10) faltam.push("WhatsApp");
     if (f.cep.replace(/\D/g, "").length !== 8) faltam.push("CEP");
@@ -140,7 +139,7 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
           {aviso ? <p className="mb-3 flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"><UserCheck className="size-4" aria-hidden /> {aviso}</p> : null}
           <div className="grid gap-3 sm:grid-cols-3">
             <Campo rotulo="CPF *"><input className="campo" inputMode="numeric" value={f.cpf} onChange={(e) => set("cpf", formatarCpf(e.target.value))} onBlur={() => buscar(f.cpf, f.nasc, "c")} /></Campo>
-            <Campo rotulo="RG *"><input className="campo" value={f.rg} onChange={(e) => set("rg", e.target.value)} onBlur={() => buscar(cpfValido(f.cpf) ? f.cpf : f.rg, f.nasc, "c")} /></Campo>
+            <Campo rotulo="RG (opcional)"><input className="campo" value={f.rg} onChange={(e) => set("rg", e.target.value)} onBlur={() => buscar(cpfValido(f.cpf) ? f.cpf : f.rg, f.nasc, "c")} /></Campo>
             <Campo rotulo="Nascimento *"><input className="campo" type="date" value={f.nasc} onChange={(e) => set("nasc", e.target.value)} onBlur={() => buscar(cpfValido(f.cpf) ? f.cpf : f.rg, f.nasc, "c")} /></Campo>
             <div className="sm:col-span-2"><Campo rotulo="Nome completo *"><input className="campo" value={f.nome} onChange={(e) => set("nome", e.target.value)} /></Campo></div>
             <Campo rotulo="WhatsApp *"><input className="campo" inputMode="tel" value={f.tel} onChange={(e) => set("tel", tel(e.target.value))} /></Campo>
