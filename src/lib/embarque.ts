@@ -18,6 +18,8 @@ export type Passageiro = {
   embarque: string; emergencia: string; menor: boolean; autorizacao: "nao_precisa" | "entregue" | "a_entregar" | "pendente" | null;
   /** organização por reserva: o contratante primeiro e os acompanhantes dele logo abaixo */
   contratante: boolean; ordem: number; nomeContratante: string; embarqueGrupo: string; tamanhoGrupo: number;
+  /** anotações da lista (editáveis pelo gestor): assento e observação */
+  assento: string; obs: string;
 };
 
 export function listaDeEmbarque(linhas: LinhaReserva[]): Passageiro[] {
@@ -42,6 +44,7 @@ export function listaDeEmbarque(linhas: LinhaReserva[]): Passageiro[] {
         embarque: String(d.Embarque ?? ""), emergencia: [d["Emergência (nome)"], d["Emergência (tel.)"]].filter(Boolean).join(" - "),
         menor: !!a,
         autorizacao: !a ? null : !a.exigir ? "nao_precisa" : a.pendente.length ? "pendente" : a.entregue ? "entregue" : "a_entregar",
+        assento: String(d._crm_assento ?? ""), obs: String(d._crm_obs_lista ?? ""),
         contratante: l === c, ordem: l.ordem, nomeContratante, embarqueGrupo: embarqueGrupo || String(d.Embarque ?? ""), tamanhoGrupo: ls.length,
       });
     }
