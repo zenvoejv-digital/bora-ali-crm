@@ -22,12 +22,15 @@ export async function registrarReserva(admin: Admin, d: ReservaSite, bruto: stri
     return { ok: true, repetida: true, codigo: d.codigo, link: x["Link de pagamento"] || "", k: x._crm_k || "", prazo: x._crm_prazo || "" };
   }
 
+  // preço cheio da viagem na hora da reserva: explica depois o desconto de aniversariante, mesmo se o preço mudar
+  let valorViagem = d.viagem.valor || 0;
   // viagem já lotada (o cliente estava com a página antiga aberta): não aceita, o site oferece lista de espera
   try {
     const [{ data: vg }, { data: oc }] = await Promise.all([
-      admin.from("viagens").select("vagas, data_ida").eq("id", d.viagem.id).maybeSingle(),
+      admin.from("viagens").select("vagas, data_ida, valor").eq("id", d.viagem.id).maybeSingle(),
       admin.from("reservas").select("viagem_id, status").eq("viagem_id", d.viagem.id),
     ]);
+    if (Number(vg?.valor) > 0) valorViagem = Number(vg?.valor);
     const ja = contarOcupadas(oc ?? [])[d.viagem.id] ?? 0;
     if (vg?.vagas != null && vg.vagas > 0 && ja >= vg.vagas) return { ok: false, esgotado: true, erro: "viagem esgotada", status: 200 };
     // faltando 10 dias ou menos: não existe sinal, a reserva é do valor total (o site já não mostra o sinal)
@@ -43,6 +46,7 @@ export async function registrarReserva(admin: Admin, d: ReservaSite, bruto: stri
   const agora = new Date();
   const { linhas, prazo } = montarLinhas(d, agora);
   linhas.forEach((l) => (l.dados._crm_origem = d.origem === "loja" ? "loja" : "site"));
+  if (valorViagem > 0) linhas.forEach((l) => (l.dados._crm_valor_viagem = valorViagem));
   Object.assign(linhas[0].dados, { _crm_planilha: "pendente", _crm_envio: bruto, _crm_prazo: prazo.toISOString() });
 
   const { error } = await admin.from("reservas").insert(linhas);

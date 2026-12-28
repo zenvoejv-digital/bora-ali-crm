@@ -5,6 +5,7 @@ import { menoresDaReserva, type Menor } from "@/lib/menores";
 import { numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
 import { leituraAtual, pagouNoCartao } from "@/lib/comprovante";
 import { oQueFazerAtual } from "@/lib/o-que-fazer";
+import { descontosDaReserva, type DescontoAniversario } from "@/lib/desconto-aniversario";
 
 /** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
 export type LinhaReserva = {
@@ -74,6 +75,8 @@ export type Reserva = {
   comprovanteCrmUrl: string;
   /** passageiros menores de idade, com a autorização e quem assina */
   menores: Menor[];
+  /** aniversariantes do mês da viagem e o desconto de 10% de cada um */
+  aniversariantes: DescontoAniversario[];
 };
 
 export type Viagem = {
@@ -174,7 +177,7 @@ export function dataAproximada(ddmm: string | null | undefined, referencia = new
   return d.getTime();
 }
 
-export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
+export function agruparReservas(linhas: LinhaReserva[], precos: Record<string, number> = {}): Reserva[] {
   const porCodigo = new Map<string, LinhaReserva[]>();
   for (const l of linhas) {
     const g = porCodigo.get(l.codigo) ?? [];
@@ -226,6 +229,7 @@ export function agruparReservas(linhas: LinhaReserva[]): Reserva[] {
       comprovanteCrmUrl: doCrm.length ? `/documento/comprovante?c=${encodeURIComponent(codigo)}` : "",
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
       menores: menoresDaReserva(g),
+      aniversariantes: descontosDaReserva(g, precos[c.viagem_id ?? ""]),
       ...prazoDeQuitar(c.status ?? "", d, Number(c.total_reserva ?? 0)),
     });
   }
@@ -242,7 +246,7 @@ export async function listarReservas(filtro?: { clienteIds?: number[] }): Promis
     if (!codigos.length) return [];
     q = q.in("codigo", codigos);
   }
-  const { data, error } = await q;
+  const [{ data, error }, { data: vs }] = await Promise.all([q, supabase.from("viagens").select("id, valor")]);
   if (error) throw new Error(`Erro ao carregar reservas: ${error.message}`);
   return agruparReservas(
     (data ?? []).map((l) => ({
@@ -250,6 +254,7 @@ export async function listarReservas(filtro?: { clienteIds?: number[] }): Promis
       total_reserva: l.total_reserva === null ? null : Number(l.total_reserva),
       valor_passageiro: l.valor_passageiro === null ? null : Number(l.valor_passageiro),
     })),
+    Object.fromEntries((vs ?? []).map((v) => [v.id as string, Number(v.valor) || 0])),
   );
 }
 

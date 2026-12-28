@@ -8,6 +8,7 @@ import { MenoresReserva } from "@/components/menores-reserva";
 import { aniversario } from "@/lib/aniversario";
 import { createClient } from "@/lib/supabase/server";
 import { buscarCliente, COR_RISCO, formatarCpf, NOME_ORIGEM_CLIENTE } from "@/lib/clientes";
+import { SeloAniversario } from "@/components/selo-aniversario";
 import { corStatus, listarReservas } from "@/lib/reservas";
 import { CANAIS, formatarDiaHora, listarAgenda, listarAtendimentos, NOME_CANAL } from "@/lib/atendimentos";
 import { formatarData, formatarMoeda, tempoRelativo } from "@/lib/formato";
@@ -182,6 +183,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                   <div>
                     <p className="font-medium text-slate-900">{r.destino} <span className="font-normal text-slate-500">· {r.dataViagem}</span></p>
                     <p className="text-xs text-slate-500">Reserva no site {r.codigo} · {r.passageiros.length} passageiro(s) · {formatarMoeda(r.total)}{r.contratante.cliente_id !== c.id ? ` · acompanhante de ${r.contratante.nome}` : ""}</p>
+                    <SeloAniversario descontos={r.aniversariantes} className="mt-1" />
                   </div>
                   <div className="flex items-center gap-2">
                     {r.comprovanteCrmUrl || r.comprovanteUrl ? <a href={r.comprovanteCrmUrl || r.comprovanteUrl} target="_blank" rel="noopener noreferrer" title={r.comprovanteLeitura || undefined} className={`text-xs font-semibold hover:underline ${r.leituraTom === "alerta" ? "text-red-700" : "text-primaria"}`}>Comprovante{r.leituraTom === "ok" ? " ✓" : r.leituraTom === "alerta" ? " ⚠" : ""}</a> : null}

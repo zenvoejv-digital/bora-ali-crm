@@ -7,6 +7,7 @@ import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
+import { SeloAniversario } from "@/components/selo-aniversario";
 import { agruparViagens, COR_ABA, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA, textoPrazoQuitar, type Reserva } from "@/lib/reservas";
 import { formatarData, formatarMoeda } from "@/lib/formato";
 import { primeiroNome } from "@/lib/whatsapp";
@@ -239,6 +240,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <p className="text-xs text-slate-500">
                       <Link href={`/reservas/${r.codigo}`} className="font-medium text-primaria hover:underline">{r.codigo}</Link> · {r.destino} {r.dataViagem} · {formatarMoeda(r.total)}
                     </p>
+                    <SeloAniversario descontos={r.aniversariantes} className="mt-1" />
                   </div>
                   <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                 </div>
@@ -507,6 +509,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                       {r.rotuloPagamento ? <p className="mt-1 text-[11px] font-semibold text-emerald-700">{r.rotuloPagamento}</p> : null}</td>
                     <td className="px-5 py-3">
                       <p className="text-slate-800">{formatarMoeda(r.total)}</p>
+                      <SeloAniversario descontos={r.aniversariantes} className="my-0.5" />
                       <p className="text-xs text-slate-500">
                         {[c.pagamento, r.status === "Aguardando sinal" || SEM_VAGA.includes(r.status) || r.status === "Sinal pago" ? null : /Valor total/.test(r.pagarAgora) ? "vai pagar tudo" : r.quitarAte].filter(Boolean).join(" · ")}
                       </p>

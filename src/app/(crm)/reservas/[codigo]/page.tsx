@@ -12,6 +12,8 @@ import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, q
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
 import { destinatario, linksPagoNaLoja, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarSinal, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
 import { BotaoCobrar } from "../cobranca";
+import { AvisoAniversario, SeloAniversario } from "@/components/selo-aniversario";
+import { descontosDaReserva } from "@/lib/desconto-aniversario";
 import { EditarPassageiro } from "./editar-passageiro";
 import { mesesAte, textoIdade } from "@/lib/menores";
 import { StatusReservaSelect } from "../status-reserva";
@@ -34,11 +36,11 @@ const CAMPOS_CONTRATANTE = [
   "CPF", "RG", "Nascimento", "Idade", "Telefone", "E-mail", "Endereço", "Embarque",
   "Emergência (nome)", "Emergência (tel.)", "Necessidades / saúde", "Observações",
   "Responsável (nome)", "Responsável é", "Responsável (CPF)", "Responsável (RG)", "Responsável (telefone)", "Responsável (e-mail)", "Autorização do menor",
-  "Aniversariante do mês", "Aceita novidades", "WhatsApp que recebeu",
+  "Aceita novidades", "WhatsApp que recebeu",
 ];
 const CAMPOS_ACOMPANHANTE = [
   "CPF", "RG", "Nascimento", "Idade", "Embarque", "Responsável (nome)", "Responsável é", "Responsável (CPF)", "Responsável (RG)", "Responsável (telefone)", "Responsável (e-mail)",
-  "Autorização do menor", "Aniversariante do mês",
+  "Autorização do menor",
 ];
 const ROTULO_CAMPO: Record<string, string> = {
   "Emergência (nome)": "Contato de emergência",
@@ -75,6 +77,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
   const linkCt = k ? linkContratoSite(codigo, k) : "";
   const conf = pago ? mensagemConfirmacao(linhas, k) : null;
   const menores = autorizacoesDaReserva(linhas, dia);
+  const aniversariantes = descontosDaReserva(linhas, viagem?.valor);
   const para = destinatario(c);
   const tel = para.tel;
   const q = (extra = "") => `c=${encodeURIComponent(codigo)}&k=${encodeURIComponent(k)}${extra}`;
@@ -116,6 +119,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 </div>
               </dl>
             </div>
+            <AvisoAniversario descontos={aniversariantes} />
             {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(status) ? (
               <AcoesPagamento
                 codigo={codigo}
@@ -167,7 +171,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                     <details open={n === 0} className="group py-2">
                       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
                         <span><b className="font-medium text-slate-900">{String(dl.Nome ?? l.nome ?? "")}</b> <span className="text-xs text-slate-500">· {contratante ? "contratante" : "acompanhante"}{String(dl.Nascimento ?? "") ? ` · nasc. ${String(dl.Nascimento)}` : ""}</span></span>
-                        <span className="text-xs text-slate-500">{String(dl.Embarque ?? "")} · {brl(numeroBr(dl["Valor do passageiro"]))} <span className="ml-1 text-orange-700 group-open:hidden">ver dados</span></span>
+                        <span className="text-xs text-slate-500">{String(dl.Embarque ?? "")} · {brl(numeroBr(dl["Valor do passageiro"]))} <SeloAniversario descontos={aniversariantes.filter((x) => x.ordem === l.ordem)} className="ml-1" /> <span className="ml-1 text-orange-700 group-open:hidden">ver dados</span></span>
                       </summary>
                       {campos.length ? (
                         <dl className="mt-2 grid gap-x-4 gap-y-1.5 rounded-lg bg-slate-50 p-3 text-xs sm:grid-cols-2">
