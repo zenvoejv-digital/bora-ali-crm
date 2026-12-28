@@ -3,7 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { menoresDaReserva, type Menor } from "@/lib/menores";
 import { brl, numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
-import { leituraAtual, pagouNoCartao } from "@/lib/comprovante";
+import { ehParte, leituraAtual, pagouNoCartao, situacaoSemComprovante, TITULO_PARTE } from "@/lib/comprovante";
 import { oQueFazerAtual } from "@/lib/o-que-fazer";
 import { descontosDaReserva, type DescontoAniversario } from "@/lib/desconto-aniversario";
 
@@ -26,6 +26,8 @@ export type LinhaReserva = {
   cliente_id: number | null;
   dados: Record<string, string>;
 };
+
+export type ComprovanteDaLista = { caminho: string; rotulo: string; voltarPara: "" | "Aguardando sinal" | "Sinal pago" };
 
 export type Reserva = {
   codigo: string;
@@ -73,6 +75,8 @@ export type Reserva = {
   comprovantesCrm: number;
   /** abre o último comprovante guardado no CRM (só a equipe) */
   comprovanteCrmUrl: string;
+  /** cada comprovante do CRM, na ordem em que chegou (para abrir e excluir) */
+  comprovantesLista: ComprovanteDaLista[];
   /** passageiros menores de idade, com a autorização e quem assina */
   menores: Menor[];
   /** aniversariantes do mês da viagem e o desconto de 10% de cada um */
@@ -159,7 +163,7 @@ export function textoPrazoQuitar(dias: number | null): { texto: string; cor: str
 }
 
 /** só aceita links do Google Drive/Docs (vêm da planilha) */
-function linkDrive(url: string): string {
+export function linkDrive(url: string): string {
   return /^https:\/\/(drive|docs)\.google\.com\//.test(url) ? url : "";
 }
 
@@ -190,7 +194,7 @@ export function agruparReservas(linhas: LinhaReserva[], precos: Record<string, n
     const c = g.find((x) => (x.tipo ?? "").startsWith("Contratante")) ?? g[0];
     const d = (c.dados ?? {}) as Record<string, string>;
     const bruto = (c.dados as Record<string, unknown> | null)?._crm_comprovantes;
-    const doCrm = (Array.isArray(bruto) ? bruto : []) as { leitura?: string; valor?: number | null; parte?: string }[];
+    const doCrm = (Array.isArray(bruto) ? bruto : []) as { caminho: string; leitura: string; valor?: number | null; parte?: string }[];
     // a leitura do comprovante guardado no CRM vale mais que a anotada pela planilha;
     // refeita pelo valor lido, para um aviso antigo ("enviado como sinal") não ficar depois de pago
     const leitura =
@@ -227,6 +231,11 @@ export function agruparReservas(linhas: LinhaReserva[], precos: Record<string, n
       decidirTexto: texto(d, "_crm_decidir_texto"),
       contratoEnviadoEm: texto(d, "_crm_contrato_enviado_em"),
       comprovanteCrmUrl: doCrm.length ? `/documento/comprovante?c=${encodeURIComponent(codigo)}` : "",
+      comprovantesLista: doCrm.map((x) => ({
+        caminho: x.caminho,
+        rotulo: `Comprovante${ehParte(x.parte) ? ` · ${TITULO_PARTE[x.parte].toLowerCase()}` : ""}${x.valor ? ` · ${brl(x.valor)}` : ""}`,
+        voltarPara: situacaoSemComprovante(doCrm, x.caminho, c.status ?? ""),
+      })),
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
       menores: menoresDaReserva(g),
       aniversariantes: descontosDaReserva(g, precos[c.viagem_id ?? ""]),

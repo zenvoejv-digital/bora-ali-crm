@@ -14,6 +14,7 @@ import { CANAIS, formatarDiaHora, listarAgenda, listarAtendimentos, NOME_CANAL }
 import { formatarData, formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { Campo, FormAcao } from "@/components/form-acao";
+import { ComprovantesDaReserva } from "../../reservas/excluir-comprovante";
 import { EditarValores } from "../../reservas/editar-valores";
 import { numeroBr } from "@/lib/contrato";
 import { AcoesPagamento } from "../../reservas/acoes-pagamento";
@@ -188,10 +189,15 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     <SeloAniversario descontos={r.aniversariantes} className="mt-1" />
                   </div>
                   <div className="flex items-center gap-2">
-                    {r.comprovanteCrmUrl || r.comprovanteUrl ? <a href={r.comprovanteCrmUrl || r.comprovanteUrl} target="_blank" rel="noopener noreferrer" title={r.comprovanteLeitura || undefined} className={`text-xs font-semibold hover:underline ${r.leituraTom === "alerta" ? "text-red-700" : "text-primaria"}`}>Comprovante{r.leituraTom === "ok" ? " ✓" : r.leituraTom === "alerta" ? " ⚠" : ""}</a> : null}
                     {r.contratoUrl ? <a href={r.contratoUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primaria hover:underline">Contrato</a> : null}
                     <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                   </div>
+                  {r.comprovantesLista.length || r.comprovanteUrl ? (
+                    <div className="w-full">
+                      {r.comprovanteLeitura ? <p className={`mb-1 text-xs ${r.leituraTom === "alerta" ? "text-red-700" : "text-emerald-700"}`}>{r.comprovanteLeitura}</p> : null}
+                      <ComprovantesDaReserva codigo={r.codigo} status={r.status} itens={r.comprovantesLista} driveUrl={r.comprovanteUrl} pode={gestao} />
+                    </div>
+                  ) : null}
                   {gestao && r.status !== "Cancelada" ? (
                     <div className="w-full"><EditarValores codigo={r.codigo} passageiros={r.passageiros.filter((p) => p.status !== "Cancelada").map((p) => ({ ordem: p.ordem, nome: p.dados.Nome || p.nome || "", valor: numeroBr(p.dados["Valor do passageiro"]) }))} /></div>
                   ) : null}

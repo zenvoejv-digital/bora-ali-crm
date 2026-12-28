@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "@/components/link";
 import clsx from "clsx";
-import { Baby, Bus, Store, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
+import { Baby, Bus, Store, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Users } from "lucide-react";
 import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
@@ -14,6 +14,7 @@ import { formatarData, formatarMoeda } from "@/lib/formato";
 import { primeiroNome } from "@/lib/whatsapp";
 import { StatusReservaSelect } from "./status-reserva";
 import { AcoesPagamento } from "./acoes-pagamento";
+import { ComprovantesDaReserva } from "./excluir-comprovante";
 import { BotaoResolvido } from "./cobranca";
 import { destinatario, linkCobrarVencida, linkEnviarContrato, linksCobranca, linksPagoNaLoja, linkWa } from "@/lib/mensagens-reserva";
 
@@ -216,6 +217,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                   {r.comprovanteLeitura ? (
                     <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
                   ) : null}
+                  <div className="mt-1.5"><LinksComprovante r={r} pode={podeMudar} /></div>
                   <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} />
                   <div className="mt-2"><BotaoResolvido codigo={r.codigo} /></div>
                 </li>
@@ -251,7 +253,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                 {r.comprovanteLeitura ? (
                   <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
                 ) : null}
-                <div className="mt-1.5 flex flex-wrap gap-x-3"><LinksComprovante r={r} vazio /></div>
+                <div className="mt-1.5 flex flex-wrap gap-x-3"><LinksComprovante r={r} vazio pode={podeMudar} /></div>
                 <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} />
               </li>
             ))}
@@ -283,7 +285,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <span className="font-semibold text-slate-800">{formatarMoeda(r.restante)}</span>
                     <span className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}{r.quitarAteData ? ` · até ${formatarData(r.quitarAteData)}` : ""}</span>
                   </span>
-                  <div className="flex w-full flex-wrap items-center gap-x-3"><LinksComprovante r={r} /></div>
+                  <div className="flex w-full flex-wrap items-center gap-x-3"><LinksComprovante r={r} pode={podeMudar} /></div>
                   <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} /></div>
                 </li>
               );
@@ -538,7 +540,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                         </p>
                       ) : null}
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                        <LinksComprovante r={r} />
+                        <LinksComprovante r={r} pode={podeMudar} />
                         {r.contratoUrl ? (
                           <a href={r.contratoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
                             <FileCheck2 className="size-3.5" aria-hidden /> Contrato assinado
@@ -578,20 +580,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   );
 }
 
-function LinksComprovante({ r, vazio }: { r: Reserva; vazio?: boolean }) {
-  if (!r.comprovanteCrmUrl && !r.comprovanteUrl) return vazio ? <span className="text-xs text-slate-400">Sem comprovante ainda.</span> : null;
-  return (
-    <>
-      {r.comprovanteCrmUrl ? (
-        <a href={r.comprovanteCrmUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
-          <Receipt className="size-3.5" aria-hidden /> Ver comprovante{r.comprovantesCrm > 1 ? ` (último de ${r.comprovantesCrm})` : ""}
-        </a>
-      ) : null}
-      {r.comprovanteUrl ? (
-        <a href={r.comprovanteUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-primaria hover:underline">
-          <Receipt className="size-3.5" aria-hidden /> {r.comprovanteCrmUrl ? "Drive" : "Ver comprovante (Drive)"}
-        </a>
-      ) : null}
-    </>
-  );
+function LinksComprovante({ r, vazio, pode }: { r: Reserva; vazio?: boolean; pode: boolean }) {
+  if (!r.comprovantesLista.length && !r.comprovanteUrl) return vazio ? <span className="text-xs text-slate-400">Sem comprovante ainda.</span> : null;
+  return <ComprovantesDaReserva codigo={r.codigo} status={r.status} itens={r.comprovantesLista} driveUrl={r.comprovanteUrl} pode={pode} />;
 }

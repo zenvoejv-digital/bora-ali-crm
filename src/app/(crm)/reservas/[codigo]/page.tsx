@@ -14,13 +14,14 @@ import { destinatario, linksPagoNaLoja, linkCobrarVencida, linkWa, mensagemAutor
 import { BotaoCobrar } from "../cobranca";
 import { AvisoAniversario, SeloAniversario } from "@/components/selo-aniversario";
 import { descontosDaReserva } from "@/lib/desconto-aniversario";
+import { ExcluirComprovante } from "../excluir-comprovante";
 import { EditarValores } from "../editar-valores";
 import { EditarPassageiro } from "./editar-passageiro";
 import { mesesAte, textoIdade } from "@/lib/menores";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
-import { prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
-import { AnexarComprovante, ApagarComprovante, AutorizacaoEntregue, CopiarLink, EscolhaAutorizacao, PixConferido } from "./partes";
+import { linkDrive, prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
+import { AnexarComprovante, AutorizacaoEntregue, CopiarLink, EscolhaAutorizacao, PixConferido } from "./partes";
 
 export const metadata: Metadata = { title: "Reserva" };
 
@@ -73,7 +74,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
   const quitar = quitarAte(d);
   const prazoSinal = String(d._crm_prazo ?? "") ? new Date(String(d._crm_prazo)) : lerDataBr(d["Prazo do sinal"]);
   const comprovantes = (Array.isArray(d._crm_comprovantes) ? d._crm_comprovantes : []) as ComprovanteGuardado[];
-  const comprovanteDaPlanilha = String(d._comprovante_url ?? "");
+  const comprovanteDaPlanilha = linkDrive(String(d._comprovante_url ?? ""));
   const contratoEm = String(d._crm_contrato_em ?? "") ? new Date(String(d._crm_contrato_em)) : lerDataBr(d["Contrato assinado em"]);
   const linkCt = k ? linkContratoSite(codigo, k) : "";
   const conf = pago ? mensagemConfirmacao(linhas, k) : null;
@@ -264,7 +265,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                               </a>
                               <p className="text-xs text-slate-500">{fmtDataHoraSP(new Date(x.em))} · {x.por}</p>
                               <p className={`text-xs ${x.leitura.startsWith("✓") ? "text-emerald-700" : x.leitura.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{x.leitura}</p>
-                              {gestao ? <ApagarComprovante codigo={codigo} caminho={x.caminho} status={status} voltarPara={situacaoSemComprovante(comprovantes, x.caminho, status)} /> : null}
+                              {gestao ? <div className="mt-1.5"><ExcluirComprovante codigo={codigo} caminho={x.caminho} status={status} voltarPara={situacaoSemComprovante(comprovantes, x.caminho, status)} /></div> : null}
                             </li>
                           ))}
                         </ul>
@@ -282,6 +283,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                     <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
                       <a href={comprovanteDaPlanilha} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-primaria hover:underline">Comprovante (pasta do Drive) <ExternalLink className="size-3" aria-hidden /></a>
                       {String(d._comprovante_leitura ?? "") ? <p className="text-xs text-slate-500">{String(d._comprovante_leitura)}</p> : null}
+                      {gestao ? <div className="mt-1.5"><ExcluirComprovante codigo={codigo} caminho="" status={status} voltarPara="" /></div> : null}
                     </div>
                   ) : null}
                 </div>

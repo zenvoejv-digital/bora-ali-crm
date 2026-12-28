@@ -333,3 +333,27 @@ export async function apagarComprovanteReserva(codigo: string, caminho: string, 
   revalidarReserva(codigo);
   return r;
 }
+
+/** Comprovante antigo, da pasta do Drive: sai da reserva e a cópia da planilha não traz de volta. O arquivo fica no Drive. */
+export async function tirarComprovanteDoDrive(codigo: string): Promise<{ ok: boolean; mensagem: string }> {
+  const p = await podeMexer(codigo);
+  if ("erro" in p) return { ok: false, mensagem: p.erro ?? "Erro." };
+  const c = (await linhasDaReserva(p.admin, codigo)).find((l) => /^Contratante/.test(l.tipo ?? ""));
+  const url = String(c?.dados._comprovante_url ?? "");
+  if (!c || !url) return { ok: false, mensagem: "Comprovante não encontrado. Atualize a página." };
+  const vazio = { _comprovante_url: "", _comprovante_leitura: "" };
+  const antigos = Array.isArray(c.dados._crm_comprovantes_apagados) ? c.dados._crm_comprovantes_apagados.slice(-19) : [];
+  const { error } = await p.admin
+    .from("reservas")
+    .update({
+      dados: {
+        ...c.dados,
+        ...vazio,
+        _crm_editado: { ...((c.dados._crm_editado as Record<string, string> | undefined) ?? {}), ...vazio },
+        _crm_comprovantes_apagados: [...antigos, { em: new Date().toISOString(), por: p.perfil.nome, drive: url, situacao: c.status ?? "" }],
+      },
+    })
+    .eq("id", c.id);
+  revalidarReserva(codigo);
+  return error ? { ok: false, mensagem: "Não foi possível excluir agora. Tente de novo." } : { ok: true, mensagem: "Comprovante tirado da reserva." };
+}
