@@ -17,7 +17,7 @@ export function AvisoLembretes({ resumo, so }: { resumo: ResumoLembretes; so?: "
     <section
       role="status"
       aria-label={`${nome}s vencidos e de hoje`}
-      className={`mb-6 rounded-2xl border p-4 ${vencidos.length ? "border-red-200 bg-red-50" : "border-primaria/20 bg-primaria/5"}`}
+      className={`mb-6 rounded-2xl border p-4 ${vencidos.length ? "border-red-200 bg-red-50" : "border-[color-mix(in_srgb,var(--cor-primaria)_20%,white)] bg-[color-mix(in_srgb,var(--cor-primaria)_5%,white)]"}`}
     >
       <p className={`flex items-center gap-2 text-sm font-semibold ${vencidos.length ? "text-red-800" : "text-primaria"}`}>
         <BellRing className="size-4" aria-hidden />

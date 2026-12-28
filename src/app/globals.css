@@ -29,8 +29,10 @@ body {
 }
 
 @layer components {
+  /* Borda sempre em cor sólida: com borda transparente + canto arredondado + fundo, o Chrome usa uma
+     camada extra que algumas placas de vídeo pintam de preto. */
   .cartao {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)];
+    @apply rounded-2xl border border-[#e8edf3] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)];
   }
   .campo {
     @apply block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-primaria focus:ring-4 focus:ring-primaria/15;

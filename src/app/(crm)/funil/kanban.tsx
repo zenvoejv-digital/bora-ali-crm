@@ -179,9 +179,9 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
         aria-label={etapa.nome}
         {...alvoDeSoltar(etapa.id)}
         className={clsx(
-          "flex min-w-0 flex-col rounded-2xl border bg-slate-100/70 transition",
+          "flex min-w-0 flex-col rounded-2xl border",
           !celular && "max-h-[calc(100dvh-15rem)] min-h-64",
-          alvo === etapa.id ? "border-primaria/50 bg-primaria/5 ring-2 ring-primaria/20" : "border-slate-200/80",
+          alvo === etapa.id ? "border-[color-mix(in_srgb,var(--cor-primaria)_50%,white)] bg-[color-mix(in_srgb,var(--cor-primaria)_5%,white)] ring-2 ring-primaria/20" : "border-[#e7ecf3] bg-[#f2f5fa]",
         )}
       >
         <header className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
@@ -202,7 +202,7 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
             </li>
           ) : null}
           {todos.length === 0 ? (
-            <li className="grid flex-1 place-items-center rounded-xl border-2 border-dashed border-slate-200 py-6 text-xs text-slate-400">
+            <li className="grid flex-1 place-items-center rounded-xl py-6 outline-2 -outline-offset-2 outline-dashed outline-slate-200 text-xs text-slate-400">
               {busca ? "Nada encontrado" : "Arraste para cá"}
             </li>
           ) : null}
@@ -253,8 +253,8 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
                   onClick={() => setVerEncerradas(true)}
                   title={`Solte um cartão aqui para mover para ${e.nome}. Clique para ver os cartões.`}
                   className={clsx(
-                    "flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-2 py-6 text-center transition",
-                    alvo === e.id ? "border-primaria bg-primaria/5" : "border-slate-200 bg-white/60 hover:bg-white",
+                    "flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-6 text-center outline-2 -outline-offset-2 outline-dashed",
+                    alvo === e.id ? "bg-[color-mix(in_srgb,var(--cor-primaria)_5%,white)] outline-primaria" : "bg-[#fbfcfd] outline-slate-200 hover:bg-white",
                   )}
                 >
                   <span className="size-2.5 rounded-full" style={{ background: e.cor }} aria-hidden />
