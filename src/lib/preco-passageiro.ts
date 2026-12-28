@@ -7,7 +7,7 @@ import type { FaixaCrianca } from "@/lib/viagens";
 export const ISENTA_ATE_PADRAO = 4;
 export const DESCONTO_NIVER_PCT = 10;
 
-type ViagemPreco = { valor: number; dataIda?: string; data: string; criancas?: { isentaAte: number | null; faixas: FaixaCrianca[] } };
+export type ViagemPreco = { valor: number; dataIda?: string; data: string; criancas?: { isentaAte: number | null; faixas: FaixaCrianca[] } };
 
 export function dataDaViagem(v: ViagemPreco, hoje = new Date()): Date {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.dataIda ?? "");
@@ -37,6 +37,12 @@ export function idadeHoje(nascIso: string): number | null {
   return a;
 }
 
+/** Até que idade a criança vai no colo, sem pagar (-1: a viagem não tem). */
+export function isentaAteDa(v: ViagemPreco): number {
+  const cri = v.criancas ?? { isentaAte: null, faixas: [] };
+  return cri.isentaAte != null ? cri.isentaAte : (cri.faixas ?? []).length ? -1 : ISENTA_ATE_PADRAO;
+}
+
 export type Preco = { valor: number; rotulo: string; isento?: boolean; niver?: boolean };
 
 export function precoPassageiro(v: ViagemPreco, nascIso: string): Preco {
@@ -44,7 +50,7 @@ export function precoPassageiro(v: ViagemPreco, nascIso: string): Preco {
   if (idade == null || idade < 0) return { valor: v.valor, rotulo: "preencha a data de nascimento" };
   const cri = v.criancas ?? { isentaAte: null, faixas: [] };
   const faixas = cri.faixas ?? [];
-  const isentaAte = cri.isentaAte != null ? cri.isentaAte : faixas.length ? -1 : ISENTA_ATE_PADRAO;
+  const isentaAte = isentaAteDa(v);
   const anos = `${idade} ${idade === 1 ? "ano" : "anos"}`;
   let p: Preco = { valor: v.valor, rotulo: idade < 12 ? `criança, valor integral (${anos})` : "valor integral" };
   if (idade <= isentaAte) return { valor: 0, rotulo: `criança de colo, isenta (${anos})`, isento: true };

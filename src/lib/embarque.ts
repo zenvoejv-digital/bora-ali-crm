@@ -1,7 +1,10 @@
 /** Lista de embarque (porta de gerarListaEmbarque da planilha). Puro. */
-import { autorizacoesDaReserva } from "@/lib/autorizacao";
+import { autorizacoesDaReserva, isoDe } from "@/lib/autorizacao";
 import { STATUS_SEM_VAGA } from "@/lib/viagens";
 import type { LinhaReserva } from "@/lib/contrato";
+import { numeroBr } from "@/lib/contrato";
+import { formatarCpf, soDigitos } from "@/lib/cpf";
+import { idadeNaViagem, isentaAteDa, type ViagemPreco } from "@/lib/preco-passageiro";
 
 /** Idade hoje pela data "dd/mm/aaaa" (mais confiável que a coluna Idade, que às vezes vem errada). */
 function idadePeloNascimento(br: string): number | null {
@@ -20,9 +23,11 @@ export type Passageiro = {
   contratante: boolean; ordem: number; nomeContratante: string; embarqueGrupo: string; tamanhoGrupo: number;
   /** anotações da lista (editáveis pelo gestor): assento e observação */
   assento: string; obs: string;
+  /** criança de colo: na idade isenta da viagem e sem pagar (quem pagou tem banco) */
+  colo: boolean;
 };
 
-export function listaDeEmbarque(linhas: LinhaReserva[]): Passageiro[] {
+export function listaDeEmbarque(linhas: LinhaReserva[], viagem?: ViagemPreco): Passageiro[] {
   const porReserva = new Map<string, LinhaReserva[]>();
   for (const l of linhas) {
     if (STATUS_SEM_VAGA.includes(l.status ?? "")) continue;
@@ -38,13 +43,15 @@ export function listaDeEmbarque(linhas: LinhaReserva[]): Passageiro[] {
     for (const l of ls) {
       const d = l.dados as Record<string, unknown>;
       const a = aut.get(l.ordem);
+      const idadeViagem = viagem ? idadeNaViagem(isoDe(d.Nascimento), viagem) : null;
+      const colo = !!viagem && idadeViagem != null && idadeViagem >= 0 && idadeViagem <= isentaAteDa(viagem) && !(numeroBr(d["Valor do passageiro"]) > 0);
       out.push({
         codigo: l.codigo, status: l.status ?? "", nome: String(d.Nome ?? l.nome ?? ""), rg: String(d.RG ?? ""), cpf: String(d.CPF ?? ""),
         nascimento: String(d.Nascimento ?? ""), idade: a ? a.idade : idadePeloNascimento(String(d.Nascimento ?? "")) ?? (d.Idade && Number(d.Idade) < 130 ? Number(d.Idade) : null), telefone: String(d.Telefone ?? ""),
         embarque: String(d.Embarque ?? ""), emergencia: [d["Emergência (nome)"], d["Emergência (tel.)"]].filter(Boolean).join(" - "),
         menor: !!a,
         autorizacao: !a ? null : !a.exigir ? "nao_precisa" : a.pendente.length ? "pendente" : a.entregue ? "entregue" : "a_entregar",
-        assento: String(d._crm_assento ?? ""), obs: String(d._crm_obs_lista ?? ""),
+        assento: String(d._crm_assento ?? ""), obs: String(d._crm_obs_lista ?? ""), colo,
         contratante: l === c, ordem: l.ordem, nomeContratante, embarqueGrupo: embarqueGrupo || String(d.Embarque ?? ""), tamanhoGrupo: ls.length,
       });
     }
@@ -53,4 +60,29 @@ export function listaDeEmbarque(linhas: LinhaReserva[]): Passageiro[] {
   return out.sort((a, b) =>
     a.embarqueGrupo.localeCompare(b.embarqueGrupo) || a.nomeContratante.localeCompare(b.nomeContratante) || a.codigo.localeCompare(b.codigo) ||
     Number(b.contratante) - Number(a.contratante) || a.ordem - b.ordem);
+}
+
+/** Valor digitado numa célula da lista: CPF completo ganha pontos e traço; assento fica "7", "12A" ou "COLO". */
+export function arrumarCampoLista(campo: string, valor: string): string {
+  const v = String(valor ?? "").slice(0, campo === "obs" ? 300 : 150).trim();
+  if (campo === "assento") return v.toUpperCase().slice(0, 8).replace(/^0+(?=\d)/, "");
+  return campo === "cpf" && /^[\d.\-\s]+$/.test(v) && soDigitos(v).length === 11 ? formatarCpf(v) : v;
+}
+
+type NoBanco = { assento: string; colo: boolean };
+/** Criança de colo não ocupa banco, a não ser que o gestor dê um assento a ela. "COLO" no assento também não conta. */
+export const ocupaBanco = (p: NoBanco) => (p.assento ? p.assento !== "COLO" : !p.colo);
+
+/** Contas dos bancos: quantos são precisos, quem ainda está sem assento, quais estão vazios e quais se repetem. */
+export function resumoBancos(lista: NoBanco[], bancos: number | null) {
+  const usados: Record<string, number> = {};
+  let precisa = 0, semAssento = 0;
+  for (const p of lista) {
+    if (!ocupaBanco(p)) continue;
+    precisa++;
+    if (p.assento) usados[p.assento] = (usados[p.assento] ?? 0) + 1;
+    else semAssento++;
+  }
+  const vazios = Array.from({ length: bancos ?? 0 }, (_, i) => String(i + 1)).filter((b) => !usados[b]);
+  return { precisa, colo: lista.length - precisa, semAssento, vazios, sobra: bancos == null ? null : bancos - precisa, repetidos: Object.keys(usados).filter((k) => usados[k] > 1) };
 }

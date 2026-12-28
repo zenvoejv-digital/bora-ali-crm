@@ -2,10 +2,11 @@
 
 import { Printer } from "lucide-react";
 
-export function BotaoImprimir() {
+/** Só imprime depois que todas as edições da lista foram salvas. */
+export function BotaoImprimir({ salvando }: { salvando: boolean }) {
   return (
-    <button type="button" onClick={() => window.print()} className="botao-primario">
-      <Printer className="size-4" aria-hidden /> Imprimir / salvar PDF
+    <button type="button" disabled={salvando} onClick={() => window.print()} className="botao-primario ml-auto disabled:opacity-60">
+      <Printer className="size-4" aria-hidden /> {salvando ? "Salvando…" : "Imprimir / salvar PDF"}
     </button>
   );
 }

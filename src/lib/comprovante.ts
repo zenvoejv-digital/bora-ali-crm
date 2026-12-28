@@ -128,3 +128,46 @@ export function leituraAtual(item: { leitura?: string; valor?: number | null; pa
   const parte = partePeloValor([item.valor], sinal, total, sinalPago, cartao) ?? partePeloValor([item.valor], sinal, total, !sinalPago, cartao);
   return parte ? conferirValor([item.valor], sinal, total, parte, cartao).texto : conferirValor([item.valor], sinal, total, undefined, cartao).texto;
 }
+
+/**
+ * O sinal desta reserva já foi pago? "Aguardando sinal" quer dizer que não, mesmo que tenha sobrado uma data antiga;
+ * pagamento desfeito (comprovante errado apagado) só volta a valer com um pagamento novo.
+ */
+export function sinalJaPago(status: string | null, d: Record<string, unknown>): boolean {
+  if (status === "Sinal pago" || status === "Pago") return true;
+  if (status === "Aguardando sinal") return false;
+  return !!d._crm_pago_em || (!!String(d["Sinal pago em"] ?? "") && !d._crm_pagamento_desfeito);
+}
+
+type Item = { caminho: string; parte?: string; leitura: string };
+/** Situação de antes do comprovante, se era só ele que sustentava a atual ("" = apagar não mexe no pagamento). */
+export function situacaoSemComprovante(lista: Item[], caminho: string, status: string): "" | "Aguardando sinal" | "Sinal pago" {
+  const x = lista.find((i) => i.caminho === caminho);
+  const resto = lista.filter((i) => i !== x);
+  const tem = (...p: Parte[]) => resto.some((i) => p.includes(i.parte as Parte));
+  if (!x || !ehParte(x.parte) || tem("total")) return "";
+  if (x.parte === "restante") return status === "Pago" && !tem("restante") ? "Sinal pago" : "";
+  if (x.parte === "sinal") return status === "Sinal pago" && !tem("sinal") ? "Aguardando sinal" : "";
+  if (status !== "Pago" || (tem("sinal") && tem("restante"))) return "";
+  return tem("sinal") ? "Sinal pago" : "Aguardando sinal";
+}
+
+/** O que muda nos dados do contratante ao tirar um comprovante: conferência, leitura e o aviso "você decide". */
+export function dadosSemComprovante<T extends Item>(d: Record<string, unknown>, lista: T[], caminho: string): { novos: Record<string, unknown>; tirar: string[] } {
+  const x = lista.find((i) => i.caminho === caminho);
+  const resto = lista.filter((i) => i !== x);
+  const novos: Record<string, unknown> = { _crm_comprovantes: resto };
+  const tirar: string[] = [];
+  const outros = (restante: boolean) => resto.filter((i) => (i.parte === "restante") === restante);
+  if (x?.parte === "restante") {
+    if (outros(true).length) novos._crm_restante_leitura = outros(true).at(-1)!.leitura;
+    else tirar.push("_crm_restante_conferido", "_crm_restante_conferido_por", "_crm_restante_conferido_em", "_crm_restante_em", "_crm_restante_leitura");
+  } else if (outros(false).length) novos._crm_comprovante_leitura = outros(false).at(-1)!.leitura;
+  else tirar.push("_crm_pix_conferido", "_crm_pix_conferido_por", "_crm_pix_conferido_em", "_crm_comprovante_leitura");
+  if (d._crm_decidir === "gestor") {
+    const pendente = resto.filter((i) => !ehParte(i.parte)).at(-1);
+    if (pendente) novos._crm_decidir_texto = `Comprovante a decidir: ${pendente.leitura}`;
+    else tirar.push("_crm_decidir", "_crm_decidir_texto");
+  }
+  return { novos, tirar };
+}

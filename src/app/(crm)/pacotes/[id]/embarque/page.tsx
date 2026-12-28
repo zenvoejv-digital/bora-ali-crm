@@ -8,7 +8,6 @@ import { buscarViagemAgenda } from "@/lib/viagens-servidor";
 import { paraSite } from "@/lib/viagens";
 import { listaDeEmbarque } from "@/lib/embarque";
 import type { LinhaReserva } from "@/lib/contrato";
-import { BotaoImprimir } from "./imprimir";
 import { ListaPassageiros } from "./lista";
 import { passageirosRepetidos } from "@/lib/duplicados";
 import { AvisoPassageirosRepetidos } from "@/components/aviso-passageiros-repetidos";
@@ -24,8 +23,8 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
   if (!v) notFound();
   const supabase = await createClient();
   const { data } = await supabase.from("reservas").select("codigo, ordem, status, tipo, nome, viagem_id, total_reserva, dados").eq("viagem_id", id).order("codigo").order("ordem");
-  const pax = listaDeEmbarque((data ?? []) as LinhaReserva[]);
   const s = paraSite(v);
+  const pax = listaDeEmbarque((data ?? []) as LinhaReserva[], s);
   const repetidos = passageirosRepetidos(pax);
   const porPonto = Object.entries(pax.reduce<Record<string, number>>((acc, p) => ((acc[p.embarque || "—"] = (acc[p.embarque || "—"] ?? 0) + 1), acc), {}));
   const menores = pax.filter((p) => p.menor);
@@ -37,9 +36,8 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
         <Link href={`/pacotes/${encodeURIComponent(id)}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-primaria">
           <ArrowLeft className="size-4" aria-hidden /> {v.destino}
         </Link>
-        <BotaoImprimir />
       </div>
-      <style>{"@media print{@page{size:A4 landscape;margin:8mm}}"}</style>
+      <style>{"@media print{@page{size:A4 portrait;margin:8mm}}"}</style>
       <div className="print:hidden"><AvisoPassageirosRepetidos grupos={repetidos} /></div>
       <h1 className="text-xl font-bold text-slate-900">Bora Ali Excursões — Lista de passageiros</h1>
       <p className="mt-1 text-sm text-slate-700">
@@ -49,10 +47,11 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
       <div className="mt-4">
         <ListaPassageiros
           viagemId={id}
+          bancos={v.vagas && v.vagas > 0 ? v.vagas : null}
           linhas={pax.map((p) => ({
             codigo: p.codigo, ordem: p.ordem, contratante: p.contratante, nomeContratante: p.nomeContratante, embarqueGrupo: p.embarqueGrupo, tamanhoGrupo: p.tamanhoGrupo,
-            nome: p.nome, cpf: p.cpf, rg: p.rg, nascimento: p.nascimento, idade: p.idade, telefone: p.telefone, embarque: p.embarque,
-            assento: p.assento, obs: p.obs, status: p.status, menor: p.autorizacao ? AUT[p.autorizacao] : "",
+            nome: p.nome, cpf: p.cpf, nascimento: p.nascimento, telefone: p.telefone, embarque: p.embarque,
+            assento: p.assento, colo: p.colo, status: p.status, menor: p.autorizacao ? AUT[p.autorizacao] : "",
           }))}
         />
       </div>

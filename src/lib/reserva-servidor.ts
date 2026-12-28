@@ -6,8 +6,8 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chavesDaPlanilha, prazoParaPlanilha, statusParaPlanilha } from "@/lib/planilha";
 import { novoStatusDaLinha, type StatusReserva } from "@/lib/reserva-site";
-import { inicioViagem, numeroBr, prazoQuitacao, type LinhaReserva } from "@/lib/contrato";
-import { conferirValor, valoresDoTexto, pagouNoCartao, partePeloValor, NOME_PARTE, type Parte } from "@/lib/comprovante";
+import { inicioViagem, lerDataBr, numeroBr, prazoQuitacao, quitarAte, type LinhaReserva } from "@/lib/contrato";
+import { conferirValor, valoresDoTexto, pagouNoCartao, partePeloValor, sinalJaPago, situacaoSemComprovante, dadosSemComprovante, NOME_PARTE, type Parte } from "@/lib/comprovante";
 import { paraSite, type ViagemAgenda } from "@/lib/viagens";
 
 export type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
@@ -79,7 +79,8 @@ export async function mudarStatus(admin: Admin, codigo: string, novo: StatusRese
     const st = novoStatusDaLinha(l.status, l.tipo, novo);
     const d: Record<string, unknown> = { ...l.dados, Status: st, _crm_status_pendente: novo, _crm_status_em: agora.toISOString(), _crm_status_por: por };
     if (/^Contratante/.test(l.tipo ?? "")) {
-      if (pago && !d._crm_pago_em && !String(d["Sinal pago em"] ?? "")) d._crm_pago_em = agora.toISOString();
+      if (pago && !d._crm_pago_em && (!String(d["Sinal pago em"] ?? "") || d._crm_pagamento_desfeito)) d._crm_pago_em = agora.toISOString();
+      if (pago) delete d._crm_pagamento_desfeito;
       if (novo === "Sinal pago" && !d._crm_quitar_ate && !String(d["Quitar até"] ?? "") && quitar) d._crm_quitar_ate = quitar;
       if (obs) d["Observações"] = `${String(d["Observações"] ?? "")} [${obs}]`.trim();
       // decidido (pago, novo prazo, cancelada): sai o aviso "você decide"
@@ -185,7 +186,7 @@ export async function novoPrazo(admin: Admin, codigo: string, dataISO: string, p
     return { ok: false, mensagem: "A viagem está lotada: não dá para voltar com essa reserva sem liberar vaga." };
   const quando = fimDoDia(dataISO);
   if (Date.parse(quando) < Date.now()) return { ok: false, mensagem: "Escolha uma data de hoje em diante." };
-  const sinalPago = c.status === "Sinal pago" || !!(c.dados._crm_pago_em || String(c.dados["Sinal pago em"] ?? ""));
+  const sinalPago = sinalJaPago(c.status, c.dados);
   const dataBr = dataISO.split("-").reverse().join("/");
   if (sinalPago) {
     await anotar(admin, c.id, { _crm_quitar_ate: quando, _crm_prazo_por: por }, ["_crm_decidir", "_crm_decidir_texto"]);
@@ -243,7 +244,7 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   // reserva perdida (prazo vencido ou cancelada) volta com o comprovante certo, sem refazer o cadastro
   const agora = new Date();
   let status = c.status ?? "";
-  const sinalPago = status === "Sinal pago" || status === "Pago" || !!(c.dados._crm_pago_em || String(c.dados["Sinal pago em"] ?? ""));
+  const sinalPago = sinalJaPago(status, c.dados);
 
   // 1º lê o valor: é ele que diz se foi o sinal, o restante ou a viagem toda
   const texto = await Promise.race([textoDoComprovante(bytes, tipo), new Promise<string>((ok) => setTimeout(() => ok(""), 25_000))]).catch(() => "");
@@ -300,4 +301,42 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
     status = novo;
   }
   return { ok: true as const, status, caminho, parte, leitura: conf.texto };
+}
+
+const amanhaSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + 86_400_000));
+
+/**
+ * Comprovante colocado errado: sai da reserva e o arquivo é apagado (fica anotado quem apagou). Com "voltar",
+ * a situação volta à de antes dele, com prazo até amanhã se o antigo já passou, para a vaga não cair na hora.
+ */
+export async function apagarComprovante(admin: Admin, codigo: string, caminho: string, voltar: boolean, por: string): Promise<{ ok: boolean; mensagem: string }> {
+  const linhas = await linhasDaReserva(admin, codigo);
+  const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
+  const lista = (Array.isArray(c?.dados._crm_comprovantes) ? c?.dados._crm_comprovantes : []) as ComprovanteGuardado[];
+  const x = lista.find((i) => i.caminho === caminho);
+  if (!c || !x) return { ok: false, mensagem: "Comprovante não encontrado. Atualize a página." };
+  const destino = voltar ? situacaoSemComprovante(lista, caminho, c.status ?? "") : "";
+  if (voltar && !destino) return { ok: false, mensagem: "A situação da reserva mudou. Atualize a página e confira." };
+
+  const { novos, tirar } = dadosSemComprovante(c.dados, lista, caminho);
+  const antigos = Array.isArray(c.dados._crm_comprovantes_apagados) ? c.dados._crm_comprovantes_apagados.slice(-19) : [];
+  const registro = { em: new Date().toISOString(), por, anexado_em: x.em, anexado_por: x.por, parte: x.parte ?? "", valor: x.valor, situacao: c.status ?? "", voltou_para: destino };
+  const dados: Record<string, unknown> = { ...c.dados, ...novos, _crm_comprovantes_apagados: [...antigos, registro] };
+  for (const k of tirar) delete dados[k];
+  const { error } = await admin.from("reservas").update({ dados }).eq("id", c.id);
+  if (error) return { ok: false, mensagem: "Não foi possível apagar agora. Tente de novo." };
+  await admin.storage.from(BUCKET).remove([caminho]);
+
+  if (!destino) return { ok: true, mensagem: `Comprovante apagado. A situação continua: ${c.status ?? "—"}.` };
+  await mudarStatus(admin, codigo, destino, por, `Comprovante do ${x.parte ? NOME_PARTE[x.parte] : "pagamento"} apagado (colocado errado)`);
+  let prazo = "";
+  if (destino === "Aguardando sinal") {
+    await anotar(admin, c.id, { _crm_pagamento_desfeito: new Date().toISOString() }, ["_crm_pago_em", "_crm_quitar_ate"]);
+    const p = String(c.dados._crm_prazo ?? "") ? new Date(String(c.dados._crm_prazo)) : lerDataBr(c.dados["Prazo do sinal"]);
+    if (!p || p.getTime() < Date.now()) prazo = (await novoPrazo(admin, codigo, amanhaSP(), por)).mensagem;
+  } else {
+    const p = quitarAte(c.dados);
+    if (p && p.getTime() < Date.now()) prazo = (await novoPrazo(admin, codigo, amanhaSP(), por)).mensagem;
+  }
+  return { ok: true, mensagem: `Comprovante apagado. Situação: ${destino}.${prazo ? ` ${prazo}` : ""}` };
 }

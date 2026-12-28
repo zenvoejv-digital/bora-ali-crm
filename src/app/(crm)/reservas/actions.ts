@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirModulo } from "@/lib/sessao";
 import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
-import { anotar, excluirReservaPerdida, linhasDaReserva, mudarStatus, novoPrazo, receberComprovante } from "@/lib/reserva-servidor";
+import { anotar, apagarComprovante, excluirReservaPerdida, linhasDaReserva, mudarStatus, novoPrazo, receberComprovante } from "@/lib/reserva-servidor";
 import { reservaSiteSchema } from "@/lib/reserva-site";
 import { registrarReserva } from "@/lib/registrar-reserva";
 import { lerValorDigitado } from "@/lib/valores-reserva";
@@ -114,7 +114,7 @@ export async function marcarAutorizacaoEntregue(codigo: string, ordem: number, e
 
 async function podeMexer(codigo: string) {
   const perfil = await exigirModulo("reservas");
-  if (perfil.papel === "vendedor") return { erro: "Só admin ou gestor muda valores e prazos ou exclui reservas." } as const;
+  if (perfil.papel === "vendedor") return { erro: "Só admin ou gestor muda valores e prazos, apaga comprovantes ou exclui reservas." } as const;
   if (!CODIGO.test(codigo)) return { erro: "Reserva inválida." } as const;
   const supabase = await createClient();
   const { data } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
@@ -321,6 +321,15 @@ export async function editarValoresReserva(codigo: string, entrada: Record<strin
   }
   if (!Object.keys(novos).length) return { ok: false, mensagem: "Nenhum valor mudou." };
   const r = await editarValores(p.admin, linhas, novos, p.perfil.nome);
+  revalidarReserva(codigo);
+  return r;
+}
+
+/** Apaga um comprovante colocado errado; se ele confirmou o pagamento, o gestor escolhe se a situação volta. */
+export async function apagarComprovanteReserva(codigo: string, caminho: string, voltar: boolean): Promise<{ ok: boolean; mensagem: string }> {
+  const p = await podeMexer(codigo);
+  if ("erro" in p) return { ok: false, mensagem: p.erro ?? "Erro." };
+  const r = await apagarComprovante(p.admin, codigo, String(caminho ?? ""), voltar === true, p.perfil.nome);
   revalidarReserva(codigo);
   return r;
 }

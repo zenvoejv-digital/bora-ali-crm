@@ -2,7 +2,7 @@
  * Mudar o valor de cada passageiro numa reserva já feita: recalcula o total, o sinal e o restante,
  * e confere de novo os comprovantes que não tinham batido. Puro: testável sem banco.
  */
-import { conferirValor, ehParte, pagouNoCartao, partePeloValor } from "@/lib/comprovante";
+import { conferirValor, ehParte, pagouNoCartao, partePeloValor, sinalJaPago } from "@/lib/comprovante";
 import { brl, numeroBr } from "@/lib/contrato";
 
 export const VALOR_MAX = 100_000;
@@ -28,7 +28,7 @@ export function calcularValores(linhas: LinhaValor[], novos: Record<number, numb
   const valores: Record<number, number> = {};
   for (const l of linhas) if (l.status !== "Cancelada" || l === c) valores[l.ordem] = novos[l.ordem] ?? numeroBr(l.dados["Valor do passageiro"]);
   const total = cent(Object.values(valores).reduce((s, v) => s + v, 0));
-  const sinalPago = c.status === "Sinal pago" || c.status === "Pago" || !!(c.dados._crm_pago_em || String(c.dados["Sinal pago em"] ?? ""));
+  const sinalPago = sinalJaPago(c.status, c.dados);
   const sinal = sinalPago ? numeroBr(c.dados["Sinal (50%)"]) : cent(total / 2);
   if (sinalPago && total < sinal) return { ok: false, erro: `O total ficaria ${brl(total)}, menor que o sinal já pago (${brl(sinal)}).` };
   return { ok: true, valores, total, sinal, sinalPago };

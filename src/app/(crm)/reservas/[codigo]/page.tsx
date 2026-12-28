@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { TITULO_PARTE, valorDaParte, type Parte } from "@/lib/comprovante";
+import { situacaoSemComprovante, TITULO_PARTE, valorDaParte, type Parte } from "@/lib/comprovante";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Baby, ExternalLink, FileSignature, MessageCircle, Printer, Receipt } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
@@ -20,7 +20,7 @@ import { mesesAte, textoIdade } from "@/lib/menores";
 import { StatusReservaSelect } from "../status-reserva";
 import { AcoesPagamento } from "../acoes-pagamento";
 import { prazoDeQuitar, textoPrazoQuitar } from "@/lib/reservas";
-import { AnexarComprovante, AutorizacaoEntregue, CopiarLink, EscolhaAutorizacao, PixConferido } from "./partes";
+import { AnexarComprovante, ApagarComprovante, AutorizacaoEntregue, CopiarLink, EscolhaAutorizacao, PixConferido } from "./partes";
 
 export const metadata: Metadata = { title: "Reserva" };
 
@@ -264,6 +264,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                               </a>
                               <p className="text-xs text-slate-500">{fmtDataHoraSP(new Date(x.em))} · {x.por}</p>
                               <p className={`text-xs ${x.leitura.startsWith("✓") ? "text-emerald-700" : x.leitura.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{x.leitura}</p>
+                              {gestao ? <ApagarComprovante codigo={codigo} caminho={x.caminho} status={status} voltarPara={situacaoSemComprovante(comprovantes, x.caminho, status)} /> : null}
                             </li>
                           ))}
                         </ul>
@@ -272,7 +273,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                       )}
                       {g.itens.length ? (
                         <div className="mt-2">
-                          <PixConferido codigo={codigo} conferido={g.parte === "restante" ? restanteConferido : sinalConferido} pode={gestao} parte={g.parte === "restante" ? "restante" : "sinal"} rotulo={`${TITULO_PARTE[g.parte]} conferido no Bradesco`} />
+                          <PixConferido key={g.itens.map((y) => y.x.caminho).join()} codigo={codigo} conferido={g.parte === "restante" ? restanteConferido : sinalConferido} pode={gestao} parte={g.parte === "restante" ? "restante" : "sinal"} rotulo={`${TITULO_PARTE[g.parte]} conferido no Bradesco`} />
                         </div>
                       ) : null}
                     </div>

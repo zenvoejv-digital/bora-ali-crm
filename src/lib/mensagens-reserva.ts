@@ -1,4 +1,5 @@
 /** Mensagens de WhatsApp da reserva (mesmo texto da planilha). Puro. */
+import { sinalJaPago } from "@/lib/comprovante";
 import { blocoPix } from "@/lib/pix";
 import { mesesAte, textoIdade } from "@/lib/menores";
 import { inicioViagem } from "@/lib/contrato";
@@ -218,7 +219,7 @@ export function linkCobrarVencida(status: string, linhas: LinhaReserva[]): strin
   if (!para.tel) return "";
   const total = numeroBr(d["Total da reserva"]) || numeroBr(c.total_reserva);
   const sinal = numeroBr(d["Sinal (50%)"]);
-  const sinalPago = !!(d._crm_pago_em || String(d["Sinal pago em"] ?? ""));
+  const sinalPago = sinalJaPago(status, d);
   const quitaJa = /^Valor total/.test(String(d["Pagar agora"] ?? ""));
   const valor = sinalPago ? total - sinal : quitaJa || !sinal ? total : sinal;
   const k = String(d._crm_k ?? "");
