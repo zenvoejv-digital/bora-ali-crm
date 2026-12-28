@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { menoresDaReserva, type Menor } from "@/lib/menores";
-import { numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
+import { brl, numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
 import { leituraAtual, pagouNoCartao } from "@/lib/comprovante";
 import { oQueFazerAtual } from "@/lib/o-que-fazer";
 import { descontosDaReserva, type DescontoAniversario } from "@/lib/desconto-aniversario";
@@ -205,7 +205,7 @@ export function agruparReservas(linhas: LinhaReserva[], precos: Record<string, n
       contratante: c,
       passageiros: g,
       total: Number(c.total_reserva ?? 0),
-      oQueFazer: oQueFazerAtual(texto(d, "O que fazer"), c.status ?? "", doCrm.length > 0),
+      oQueFazer: oQueFazerAtual(texto(d, "O que fazer"), c.status ?? "", doCrm.length > 0, c.status === "Sinal pago" ? brl(prazoDeQuitar("Sinal pago", d, Number(c.total_reserva ?? 0)).restante) : ""),
       contrato: texto(d, "Contrato"),
       comprovante: texto(d, "Comprovante do sinal"),
       pixConferido: texto(d, "Pix conferido").toUpperCase() === "TRUE",

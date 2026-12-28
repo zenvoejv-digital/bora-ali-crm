@@ -8,7 +8,8 @@ import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
 import { anotar, excluirReservaPerdida, linhasDaReserva, mudarStatus, novoPrazo, receberComprovante } from "@/lib/reserva-servidor";
 import { reservaSiteSchema } from "@/lib/reserva-site";
 import { registrarReserva } from "@/lib/registrar-reserva";
-import { CAMPOS_EDITAVEIS, editarPassageiro, type Edicao } from "@/lib/editar-reserva";
+import { lerValorDigitado } from "@/lib/valores-reserva";
+import { CAMPOS_EDITAVEIS, editarPassageiro, editarValores, type Edicao } from "@/lib/editar-reserva";
 import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE, tipoDoComprovante } from "@/lib/comprovante";
 
 /**
@@ -113,7 +114,7 @@ export async function marcarAutorizacaoEntregue(codigo: string, ordem: number, e
 
 async function podeMexer(codigo: string) {
   const perfil = await exigirModulo("reservas");
-  if (perfil.papel === "vendedor") return { erro: "Só admin ou gestor muda prazos e exclui reservas." } as const;
+  if (perfil.papel === "vendedor") return { erro: "Só admin ou gestor muda valores e prazos ou exclui reservas." } as const;
   if (!CODIGO.test(codigo)) return { erro: "Reserva inválida." } as const;
   const supabase = await createClient();
   const { data } = await supabase.from("reservas").select("id").eq("codigo", codigo).limit(1);
@@ -303,4 +304,23 @@ export async function editarPassageiroReserva(codigo: string, ordem: number, ent
   revalidatePath(`/reservas/${codigo}`);
   revalidatePath("/clientes/[id]", "page");
   return { ok: true, mensagem: "Dados corrigidos. WhatsApp, contrato e mensagens já usam os dados novos." };
+}
+
+/** Gestor corrige o valor de cada passageiro (contratante ou acompanhante); total, sinal e restante são recalculados. */
+export async function editarValoresReserva(codigo: string, entrada: Record<string, string>): Promise<{ ok: boolean; mensagem: string }> {
+  const p = await podeMexer(codigo);
+  if ("erro" in p) return { ok: false, mensagem: p.erro ?? "Erro." };
+  const linhas = await linhasDaReserva(p.admin, codigo);
+  const novos: Record<number, number> = {};
+  for (const [o, txt] of Object.entries(entrada ?? {})) {
+    const l = linhas.find((x) => String(x.ordem) === o);
+    if (!l) return { ok: false, mensagem: "Passageiro não encontrado. Atualize a página." };
+    const v = lerValorDigitado(txt);
+    if (v === null) return { ok: false, mensagem: `Confira o valor de ${l.nome ?? "passageiro"} (ex.: 230,00).` };
+    novos[l.ordem] = v;
+  }
+  if (!Object.keys(novos).length) return { ok: false, mensagem: "Nenhum valor mudou." };
+  const r = await editarValores(p.admin, linhas, novos, p.perfil.nome);
+  revalidarReserva(codigo);
+  return r;
 }

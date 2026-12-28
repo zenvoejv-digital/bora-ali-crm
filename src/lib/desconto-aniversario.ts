@@ -42,8 +42,9 @@ export function descontoAniversario(l: LinhaComDesconto, valorViagem?: number | 
   const viagem = lerValor(l.dados._crm_valor_viagem) || Number(valorViagem ?? 0);
   if (viagem > 0 && igual(valor, viagem * fator)) return { ...base, situacao: "aplicado", cheio: viagem, desconto: cent(viagem - valor) };
   if (viagem > 0 && igual(valor, viagem)) return { ...base, situacao: "nao", cheio: viagem, desconto: 0 };
+  // valor corrigido à mão pelo gestor: não dá para concluir o desconto a partir dele
   // tarifa infantil ou preço da viagem que mudou depois: vale o que ficou anotado na reserva
-  if (/j[aá] aplicado/i.test(texto)) {
+  if (/j[aá] aplicado/i.test(texto) && l.dados._crm_valor_editado !== true) {
     const cheio = cent(valor / fator);
     return { ...base, situacao: "aplicado", cheio, desconto: cent(cheio - valor) };
   }

@@ -4,7 +4,7 @@
  * "O que fazer" vem da planilha e pode ficar para trás quando a situação muda no CRM
  * (ex.: pagou depois do prazo pelo comprovante): tira o que não vale mais para a situação atual.
  */
-export function oQueFazerAtual(txt: string, status: string, temComprovanteNoCrm = false): string {
+export function oQueFazerAtual(txt: string, status: string, temComprovanteNoCrm = false, restante = ""): string {
   const partes = txt.split(/\s+·\s+/).map((x) => x.trim()).filter(Boolean);
   const pago = status === "Sinal pago" || status === "Pago";
   const fica = partes.filter((x) => {
@@ -15,5 +15,6 @@ export function oQueFazerAtual(txt: string, status: string, temComprovanteNoCrm 
     if (temComprovanteNoCrm && /falta (o )?comprovante/i.test(x)) return false;
     return true;
   });
-  return fica.join(" · ");
+  // o valor do restante pode ter sido corrigido no CRM (a planilha guarda o antigo)
+  return fica.map((x) => (restante ? x.replace(/(restante \()R\$\s?[\d.,]+/i, (_, a: string) => a + restante) : x)).join(" · ");
 }

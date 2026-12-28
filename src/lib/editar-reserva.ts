@@ -2,6 +2,9 @@ import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { formatarCpf } from "@/lib/cpf";
+import { brl } from "@/lib/contrato";
+import type { ComprovanteGuardado, LinhaComId } from "@/lib/reserva-servidor";
+import { calcularValores, reconferirComprovantes } from "@/lib/valores-reserva";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
@@ -78,4 +81,52 @@ export async function repassarClienteParaReservas(
     n++;
   }
   return n;
+}
+
+/**
+ * Muda o valor dos passageiros e acerta total, sinal e restante. Fica em _crm_editado, como as outras correções,
+ * para a cópia da planilha não voltar ao valor antigo. Não muda o status: quem confirma o pagamento é o gestor.
+ */
+export async function editarValores(admin: Admin, linhas: LinhaComId[], novos: Record<number, number>, por: string): Promise<{ ok: boolean; mensagem: string }> {
+  const r = calcularValores(linhas, novos);
+  if (!r.ok) return { ok: false, mensagem: r.erro };
+  const em = new Date().toISOString();
+  const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""))!;
+  const antes = Object.fromEntries(linhas.map((l) => [l.ordem, String(l.dados["Valor do passageiro"] ?? "")]));
+  // o contratante (com o total) por último: se algo falhar antes, salvar de novo acerta tudo
+  for (const l of [...linhas.filter((x) => x !== c), c]) {
+    const ehC = l === c;
+    if (!ehC && (r.valores[l.ordem] === undefined || novos[l.ordem] === undefined)) continue;
+    const ed: Record<string, string> = { "Valor do passageiro": brl(r.valores[l.ordem]) };
+    const crm: Record<string, unknown> = {};
+    if (novos[l.ordem] !== undefined) crm._crm_valor_editado = true;
+    if (ehC) {
+      ed["Total da reserva"] = brl(r.total);
+      ed["Sinal (50%)"] = brl(r.sinal);
+      const historico = Array.isArray(l.dados._crm_valores_historico) ? l.dados._crm_valores_historico.slice(-19) : [];
+      const depois = Object.fromEntries(Object.entries(r.valores).map(([o, v]) => [o, brl(v)]));
+      crm._crm_valores_historico = [...historico, { em, por, antes, depois, total: brl(r.total) }];
+      const comps = Array.isArray(l.dados._crm_comprovantes) ? (l.dados._crm_comprovantes as ComprovanteGuardado[]) : [];
+      if (comps.length) {
+        const re = reconferirComprovantes(comps, r, l.dados.Pagamento);
+        crm._crm_comprovantes = re.lista;
+        // viagem lotada: o aviso continua valendo, não é questão de valor
+        if (re.ultimaMudou && l.dados._crm_decidir === "gestor" && !/lotada/i.test(String(l.dados._crm_decidir_texto ?? "")))
+          crm._crm_decidir_texto = `Valores da reserva corrigidos: ${re.ultimaMudou}`;
+      }
+    }
+    const anterior = (l.dados._crm_editado && typeof l.dados._crm_editado === "object" ? l.dados._crm_editado : {}) as Record<string, string>;
+    const { error } = await admin
+      .from("reservas")
+      .update({
+        valor_passageiro: r.valores[l.ordem],
+        ...(ehC ? { total_reserva: r.total } : {}),
+        dados: { ...l.dados, ...ed, ...crm, _crm_editado: { ...anterior, ...ed }, _crm_editado_em: em },
+      })
+      .eq("id", l.id);
+    if (error) return { ok: false, mensagem: "Não foi possível salvar tudo. Tente de novo." };
+  }
+  const resto = c.status === "Sinal pago" ? ` Falta pagar: ${brl(r.total - r.sinal)}.` : c.status === "Pago" ? " A reserva continua como Pago: confira se há diferença a cobrar ou devolver." : ` Sinal: ${brl(r.sinal)}.`;
+  const assinado = c.dados._crm_contrato_em || String(c.dados["Contrato assinado em"] ?? "") ? " O contrato já assinado continua com o valor antigo." : "";
+  return { ok: true, mensagem: `Valores salvos. Total: ${brl(r.total)}.${resto}${assinado}` };
 }

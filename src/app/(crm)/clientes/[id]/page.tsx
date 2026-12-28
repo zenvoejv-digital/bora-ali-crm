@@ -14,6 +14,8 @@ import { CANAIS, formatarDiaHora, listarAgenda, listarAtendimentos, NOME_CANAL }
 import { formatarData, formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, primeiroNome } from "@/lib/whatsapp";
 import { Campo, FormAcao } from "@/components/form-acao";
+import { EditarValores } from "../../reservas/editar-valores";
+import { numeroBr } from "@/lib/contrato";
 import { AcoesPagamento } from "../../reservas/acoes-pagamento";
 import { linkCobrarVencida, linkEnviarContrato, linksCobranca, linksPagoNaLoja } from "@/lib/mensagens-reserva";
 import { adicionarViagemAntiga, apagarViagemAntiga, editarCliente, registrarAtendimento } from "../actions";
@@ -190,6 +192,9 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     {r.contratoUrl ? <a href={r.contratoUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-primaria hover:underline">Contrato</a> : null}
                     <span className={`selo ${corStatus(r.status)}`}>{r.status}</span>
                   </div>
+                  {gestao && r.status !== "Cancelada" ? (
+                    <div className="w-full"><EditarValores codigo={r.codigo} passageiros={r.passageiros.filter((p) => p.status !== "Cancelada").map((p) => ({ ordem: p.ordem, nome: p.dados.Nome || p.nome || "", valor: numeroBr(p.dados["Valor do passageiro"]) }))} /></div>
+                  ) : null}
                   {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(r.status) || linkEnviarContrato(r.status, r.passageiros) ? (
                     <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)}  pagoNaLoja={r.naLoja ? linksPagoNaLoja(r.status, r.passageiros) : undefined} /></div>
                   ) : null}

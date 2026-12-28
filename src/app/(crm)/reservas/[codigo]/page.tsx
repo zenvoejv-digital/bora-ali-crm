@@ -14,6 +14,7 @@ import { destinatario, linksPagoNaLoja, linkCobrarVencida, linkWa, mensagemAutor
 import { BotaoCobrar } from "../cobranca";
 import { AvisoAniversario, SeloAniversario } from "@/components/selo-aniversario";
 import { descontosDaReserva } from "@/lib/desconto-aniversario";
+import { EditarValores } from "../editar-valores";
 import { EditarPassageiro } from "./editar-passageiro";
 import { mesesAte, textoIdade } from "@/lib/menores";
 import { StatusReservaSelect } from "../status-reserva";
@@ -159,6 +160,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
           <section className="cartao p-5" aria-label="Passageiros e dados cadastrados">
             <h2 className="mb-1 text-sm font-semibold text-slate-900">Passageiros e dados cadastrados</h2>
             <p className="mb-3 text-xs text-slate-500">Tudo o que o cliente preencheu no site fica guardado aqui. Toque no nome para ver os dados.</p>
+            {gestao ? <EditarValores codigo={codigo} passageiros={linhas.filter((l) => l.status !== "Cancelada").map((l) => ({ ordem: l.ordem, nome: String(l.dados.Nome ?? l.nome ?? ""), valor: numeroBr(l.dados["Valor do passageiro"]) }))} /> : null}
             <ul className="divide-y divide-slate-100 text-sm">
               {linhas.map((l, n) => {
                 const dl = l.dados as Record<string, unknown>;
