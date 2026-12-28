@@ -55,6 +55,10 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
   const valorC = f.valorEditado ? numero(f.valor) : precoC?.valor ?? 0;
   const precos = acomps.map((a) => (v ? precoPassageiro(v, a.nasc) : null));
   const valores = acomps.map((a, i) => (a.editado ? numero(a.valor) : precos[i]?.valor ?? 0));
+  // desconto de aniversariante dado (contratante ou acompanhante): a reserva é paga somente no Pix
+  const comNiver = (p: typeof precoC, valor: number) => !!p?.niver && valor <= p.valor + 0.01;
+  const soPix = comNiver(precoC, valorC) || precos.some((p, i) => comNiver(p, valores[i]));
+  const forma = soPix ? "Pix" : f.forma;
   const total = Math.round((valorC + valores.reduce((s, x) => s + x, 0)) * 100) / 100;
   const pax = 1 + acomps.length;
   const faltaVaga = v && v.restam != null && pax > v.restam;
@@ -94,7 +98,6 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
     if (faltam.length) return setErro(`Falta preencher: ${faltam.join(", ")}.`);
     if (faltaVaga) return setErro(`Não há vagas para ${pax} passageiros nesta viagem (restam ${v!.restam}).`);
     const sinal = Math.round((total / 2) * 100) / 100;
-    const formaTxt = f.forma === "Cartão de crédito" && f.parcelas > 1 ? "Cartão de crédito" : f.forma;
     const payload = {
       viagem: { id: v!.id, destino: v!.destino, data: v!.data, dia: v!.dia, valor: v!.valor },
       contratante: {
@@ -103,7 +106,7 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
         cep: f.cep, cidade: f.cidade.trim(), embarque: f.embarque, emergenciaNome: f.emgNome.trim(), emergenciaTelefone: f.emgTel, valor: valorC, autorizacao: "",
       },
       acompanhantes: acomps.map((a, i) => ({ nome: a.nome.trim(), rg: a.rg.trim(), cpf: a.cpf, nascimento: dataBr(a.nasc), idade: idadeHoje(a.nasc), valor: valores[i], autorizacao: "", embarque: f.embarque })),
-      pagamento: { forma: formaTxt, parcelas: f.forma === "Cartão de crédito" ? f.parcelas : 1, total, sinal, quitar, agora: quitar ? total : sinal },
+      pagamento: { forma, parcelas: forma === "Cartão de crédito" ? f.parcelas : 1, total, sinal, quitar, agora: quitar ? total : sinal },
       saude: f.saude.trim(), observacoes: f.obs.trim(), aceitaNovidades: f.novidades,
       prazoSinal: prazo24hIso(),
     };
@@ -196,12 +199,12 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
         <section className="cartao p-5">
           <h2 className="mb-3 text-base font-semibold text-slate-900">4. Pagamento e observações</h2>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Campo rotulo="Forma de pagamento">
-              <select className="campo" value={f.forma} onChange={(e) => set("forma", e.target.value)}>
+            <Campo rotulo="Forma de pagamento" dica={soPix ? "Aniversariante com os 10%: pagamento somente no Pix. Para outra forma, volte ao valor cheio." : ""}>
+              <select className="campo" value={forma} onChange={(e) => set("forma", e.target.value)} disabled={soPix}>
                 {["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito"].map((x) => <option key={x}>{x}</option>)}
               </select>
             </Campo>
-            {f.forma === "Cartão de crédito" ? (
+            {forma === "Cartão de crédito" ? (
               <Campo rotulo="Parcelas">
                 <select className="campo" value={f.parcelas} onChange={(e) => set("parcelas", Number(e.target.value))}>
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}x</option>)}
