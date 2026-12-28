@@ -150,7 +150,7 @@ export function Sidebar({ modulos, marca, usuario, lembretes }: Props) {
   return (
     <>
       {/* Barra superior no celular */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
         <button
           type="button"
           onClick={() => setAberto(true)}
@@ -168,7 +168,7 @@ export function Sidebar({ modulos, marca, usuario, lembretes }: Props) {
       {/* Fundo escuro do menu no celular */}
       <div
         className={clsx(
-          "fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm transition-opacity lg:hidden",
+          "fixed inset-0 z-40 bg-slate-900/40 transition-opacity lg:hidden",
           aberto ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={() => setAberto(false)}

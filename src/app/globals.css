@@ -13,6 +13,11 @@
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Só tema claro: o modo escuro automático do navegador não deve recolorir o CRM. */
+:root {
+  color-scheme: only light;
+}
+
 html,
 body {
   background: var(--color-fundo);

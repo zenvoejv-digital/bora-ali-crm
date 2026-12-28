@@ -120,7 +120,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         ))}
       </section>
 
-      <div id="filtros" className="sticky top-0 z-20 mb-6 space-y-2 rounded-2xl bg-white/95 p-3 shadow-sm ring-1 ring-slate-200 backdrop-blur">
+      <div id="filtros" className="sticky top-0 z-20 mb-6 space-y-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
       <nav aria-label="Filtrar por situação" className="flex gap-1.5 overflow-x-auto pb-1">
         {["", ...STATUS_RESERVA].map((s) => (
           <Link
