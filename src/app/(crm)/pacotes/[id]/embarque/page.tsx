@@ -6,7 +6,7 @@ import { exigirModulo } from "@/lib/sessao";
 import { createClient } from "@/lib/supabase/server";
 import { buscarViagemAgenda } from "@/lib/viagens-servidor";
 import { paraSite } from "@/lib/viagens";
-import { listaDeEmbarque } from "@/lib/embarque";
+import { listaDeEmbarque, ocupaBanco } from "@/lib/embarque";
 import type { LinhaReserva } from "@/lib/contrato";
 import { ListaPassageiros } from "./lista";
 import { passageirosRepetidos } from "@/lib/duplicados";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Lista de embarque" };
 const AUT = { nao_precisa: "menor", entregue: "menor · autorização ok", a_entregar: "MENOR · CONFERIR AUTORIZAÇÃO", pendente: "MENOR · AUTORIZAÇÃO INCOMPLETA" };
 
 export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/embarque">) {
-  await exigirModulo("reservas");
+  const perfil = await exigirModulo("reservas");
   const id = decodeURIComponent((await params).id);
   const v = await buscarViagemAgenda(id);
   if (!v) notFound();
@@ -26,7 +26,10 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
   const s = paraSite(v);
   const pax = listaDeEmbarque((data ?? []) as LinhaReserva[], s);
   const repetidos = passageirosRepetidos(pax);
-  const porPonto = Object.entries(pax.reduce<Record<string, number>>((acc, p) => ((acc[p.embarque || "—"] = (acc[p.embarque || "—"] ?? 0) + 1), acc), {}));
+  // criança de colo aparece na lista, mas não entra na contagem
+  const contam = pax.filter(ocupaBanco);
+  const deColo = pax.length - contam.length;
+  const porPonto = Object.entries(contam.reduce<Record<string, number>>((acc, p) => ((acc[p.embarque || "—"] = (acc[p.embarque || "—"] ?? 0) + 1), acc), {}));
   const menores = pax.filter((p) => p.menor);
   const aConferir = menores.filter((p) => p.autorizacao === "a_entregar" || p.autorizacao === "pendente").length;
 
@@ -41,17 +44,20 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
       <div className="print:hidden"><AvisoPassageirosRepetidos grupos={repetidos} /></div>
       <h1 className="text-xl font-bold text-slate-900">Bora Ali Excursões — Lista de passageiros</h1>
       <p className="mt-1 text-sm text-slate-700">
-        Destino: <b>{v.destino}</b> · Data: <b>{s.data}</b> ({s.dia}) · Total: <b>{pax.length} passageiros</b>
+        Destino: <b>{v.destino}</b> · Data: <b>{s.data}</b> ({s.dia}) · Total: <b>{contam.length} passageiro{contam.length === 1 ? "" : "s"}</b>{deColo ? <> + <b>{deColo} de colo</b> (não conta)</> : null}
         {menores.length ? ` · Menores: ${menores.length}${aConferir ? ` (${aConferir} para conferir autorização)` : ""}` : ""}
       </p>
       <div className="mt-4">
         <ListaPassageiros
+          key={pax.map((p) => `${p.codigo}-${p.ordem}`).join()}
+          gestao={perfil.papel !== "vendedor"}
+          viagem={{ valor: s.valor, data: s.data, dataIda: s.dataIda, criancas: s.criancas }}
           viagemId={id}
           bancos={v.vagas && v.vagas > 0 ? v.vagas : null}
           linhas={pax.map((p) => ({
-            codigo: p.codigo, ordem: p.ordem, contratante: p.contratante, nomeContratante: p.nomeContratante, embarqueGrupo: p.embarqueGrupo, tamanhoGrupo: p.tamanhoGrupo,
+            codigo: p.codigo, ordem: p.ordem, contratante: p.contratante, nomeContratante: p.nomeContratante, embarqueGrupo: p.embarqueGrupo,
             nome: p.nome, cpf: p.cpf, nascimento: p.nascimento, telefone: p.telefone, embarque: p.embarque,
-            assento: p.assento, colo: p.colo, status: p.status, menor: p.autorizacao ? AUT[p.autorizacao] : "",
+            assento: p.assento, colo: p.colo, adicionado: p.adicionado, status: p.status, menor: p.autorizacao ? AUT[p.autorizacao] : "",
           }))}
         />
       </div>

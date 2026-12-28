@@ -1,5 +1,5 @@
 import "server-only";
-import { STATUS_SEM_VAGA } from "@/lib/viagens";
+import { lerLinhasVaga, usaVaga } from "@/lib/viagens";
 
 import { after } from "next/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -161,13 +161,16 @@ export async function lerEAnotarComprovante(admin: Admin, codigo: string, caminh
   await anotar(admin, c.id, parte === "restante" ? { _crm_comprovantes: nova, _crm_restante_leitura: conf.texto } : { _crm_comprovantes: nova, _crm_comprovante_leitura: conf.texto });
 }
 
+/** Lugares que a reserva precisa: todos, menos criança de colo (vale também para reserva vencida que vai voltar). */
+export const lugares = (linhas: LinhaComId[]) => linhas.filter((l) => usaVaga({ status: "", colo: l.dados._crm_colo, assento: l.dados._crm_assento })).length;
+
 /** A reserva (com os seus passageiros) ainda cabe na viagem? Sem limite de vagas, cabe. */
-async function cabeNaViagem(admin: Admin, viagemId: string | null, codigo: string, passageiros: number): Promise<boolean> {
+export async function cabeNaViagem(admin: Admin, viagemId: string | null, codigo: string, passageiros: number): Promise<boolean> {
   if (!viagemId) return true;
   const { data: v } = await admin.from("viagens").select("vagas").eq("id", viagemId).maybeSingle();
   if (!v?.vagas || v.vagas <= 0) return true;
-  const { data: ls } = await admin.from("reservas").select("codigo, status").eq("viagem_id", viagemId);
-  const usadas = (ls ?? []).filter((l) => l.codigo !== codigo && !STATUS_SEM_VAGA.includes(l.status ?? "")).length;
+  const ls = await lerLinhasVaga((campos) => admin.from("reservas").select(campos).eq("viagem_id", viagemId));
+  const usadas = ls.filter((l) => l.codigo !== codigo && usaVaga(l)).length;
   return usadas + passageiros <= v.vagas;
 }
 
@@ -182,7 +185,7 @@ export async function novoPrazo(admin: Admin, codigo: string, dataISO: string, p
   const c = linhas.find((l) => /^Contratante/.test(l.tipo ?? ""));
   if (!c) return { ok: false, mensagem: "Reserva não encontrada." };
   if (c.status === "Pago") return { ok: false, mensagem: "A reserva está paga: não tem prazo para mudar." };
-  if ((c.status === "Prazo vencido" || c.status === "Cancelada") && !(await cabeNaViagem(admin, c.viagem_id, codigo, linhas.length)))
+  if ((c.status === "Prazo vencido" || c.status === "Cancelada") && !(await cabeNaViagem(admin, c.viagem_id, codigo, lugares(linhas))))
     return { ok: false, mensagem: "A viagem está lotada: não dá para voltar com essa reserva sem liberar vaga." };
   const quando = fimDoDia(dataISO);
   if (Date.parse(quando) < Date.now()) return { ok: false, mensagem: "Escolha uma data de hoje em diante." };
@@ -288,7 +291,7 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   const valorTxt = conf.valor != null ? ` de ${conf.valor.toFixed(2).replace(".", ",")}` : "";
   const novo: StatusReserva | null = parte === "sinal" ? (sinalPago ? null : "Sinal pago") : status === "Pago" ? null : "Pago";
   const voltando = status === "Prazo vencido" || status === "Cancelada";
-  if (novo && novo !== status && voltando && !(await cabeNaViagem(admin, c.viagem_id, codigo, linhas.length))) {
+  if (novo && novo !== status && voltando && !(await cabeNaViagem(admin, c.viagem_id, codigo, lugares(linhas)))) {
     // a vaga foi ocupada por outra pessoa enquanto estava vencida: o gestor decide (vaga extra, lista de espera, devolver)
     await anotar(admin, c.id, {
       _crm_decidir: "gestor",

@@ -5,19 +5,21 @@ import { X } from "lucide-react";
 import { diagnosticoCpf } from "@/lib/cpf";
 import { arrumarCampoLista, ocupaBanco, resumoBancos } from "@/lib/embarque";
 import { BotaoImprimir } from "./imprimir";
+import type { ViagemPreco } from "@/lib/preco-passageiro";
+import { AdicionarPassageiro, TirarPassageiro } from "./adicionar";
 import { MapaBancos } from "./mapa-bancos";
 import { salvarCampoLista, type CampoLista } from "./actions";
 
 export type LinhaLista = {
-  codigo: string; ordem: number; contratante: boolean; nomeContratante: string; embarqueGrupo: string; tamanhoGrupo: number;
+  codigo: string; ordem: number; contratante: boolean; nomeContratante: string; embarqueGrupo: string;
   nome: string; cpf: string; nascimento: string; telefone: string; embarque: string;
-  assento: string; colo: boolean; status: string; menor: string;
+  assento: string; colo: boolean; adicionado: boolean; status: string; menor: string;
 };
 
 type Ordem = "embarque" | "assento" | "nome";
 
 /** Lista de passageiros editável: clique numa célula, digite e saia do campo para salvar. Na impressão vira uma tabela simples. */
-export function ListaPassageiros({ viagemId, linhas, bancos }: { viagemId: string; linhas: LinhaLista[]; bancos: number | null }) {
+export function ListaPassageiros({ viagemId, linhas, bancos, viagem, gestao }: { viagemId: string; linhas: LinhaLista[]; bancos: number | null; viagem: ViagemPreco; gestao: boolean }) {
   const [dados, setDados] = useState(linhas);
   const [ordem, setOrdem] = useState<Ordem>("embarque");
   const [estado, setEstado] = useState<Record<string, "salvando" | "ok" | "erro">>({});
@@ -118,11 +120,13 @@ export function ListaPassageiros({ viagemId, linhas, bancos }: { viagemId: strin
             <option value="nome">Nome (A-Z)</option>
           </select>
         </label>
-        <span className="text-xs text-slate-500">Clique numa célula para editar (assento, nome, CPF, nascimento, telefone, embarque). Salva sozinho ao sair do campo; nome, CPF e telefone também corrigem a reserva. Criança de colo não ocupa banco: deixe o assento vazio ou escreva COLO.</span>
+        <span className="text-xs text-slate-500">Clique numa célula para editar (assento, nome, CPF, nascimento, telefone, embarque). Salva sozinho ao sair do campo; nome, CPF e telefone também corrigem a reserva. Criança de colo fica marcada na lista, mas não entra na contagem: deixe o assento vazio ou escreva COLO.</span>
         {erro ? <span role="alert" className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">{erro}</span> : null}
         <BotaoImprimir salvando={Object.values(estado).includes("salvando")} />
         {repetidos.size ? <span className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">Assento repetido: {[...repetidos].join(", ")}</span> : null}
       </div>
+
+      {gestao && dados.length ? <AdicionarPassageiro viagemId={viagemId} viagem={viagem} linhas={dados} /> : null}
 
       <MapaBancos bancos={bancos} passageiros={dados} resumo={resumo} sentar={sentar} liberar={(l) => salvar(l, "assento", "")} />
 
@@ -137,20 +141,25 @@ export function ListaPassageiros({ viagemId, linhas, bancos }: { viagemId: strin
         </thead>
         <tbody>
           {lista.map((l) => {
-            n++;
+            const conta = ocupaBanco(l);
+            if (conta) n++;
+            const grupo = dados.filter((d) => d.codigo === l.codigo);
+            const grupoConta = grupo.filter(ocupaBanco).length;
             const ponto = l.embarqueGrupo || "Sem ponto de embarque";
             const cabecalho = ordem === "embarque" && ponto !== pontoAtual;
             if (cabecalho) pontoAtual = ponto;
-            const qtdPonto = cabecalho ? dados.filter((d) => (d.embarqueGrupo || "Sem ponto de embarque") === ponto).length : 0;
+            const doPonto = cabecalho ? dados.filter((d) => (d.embarqueGrupo || "Sem ponto de embarque") === ponto) : [];
+            const qtdPonto = doPonto.filter(ocupaBanco).length;
+            const coloPonto = doPonto.length - qtdPonto;
             const seatRuim = repetidos.has(l.assento.trim().toUpperCase());
             return [
               cabecalho ? (
                 <tr key={`p-${ponto}`} className="break-inside-avoid">
-                  <td colSpan={8} className="border border-slate-300 bg-slate-200 px-1.5 py-1 text-[12px] font-bold text-slate-900 print:bg-slate-100">{ponto} · {qtdPonto} passageiro{qtdPonto === 1 ? "" : "s"}</td>
+                  <td colSpan={8} className="border border-slate-300 bg-slate-200 px-1.5 py-1 text-[12px] font-bold text-slate-900 print:bg-slate-100">{ponto} · {qtdPonto} passageiro{qtdPonto === 1 ? "" : "s"}{coloPonto ? ` + ${coloPonto} de colo` : ""}</td>
                 </tr>
               ) : null,
-              <tr key={`${l.codigo}-${l.ordem}`} className={`break-inside-avoid ${ordem === "embarque" && l.contratante ? "border-t-2 border-t-slate-400" : ""}`}>
-                <td className="border border-slate-300 px-1.5 py-0.5 text-center text-slate-500">{n}</td>
+              <tr key={`${l.codigo}-${l.ordem}`} className={`break-inside-avoid ${conta ? "" : "bg-sky-50 "}${ordem === "embarque" && l.contratante ? "border-t-2 border-t-slate-400" : ""}`}>
+                <td className="border border-slate-300 px-1.5 py-0.5 text-center text-slate-500">{conta ? n : <b className="text-[10px] text-sky-800 print:text-[8pt]">colo</b>}</td>
                 <td className={`w-14 border border-slate-300 px-0.5 ${seatRuim ? "bg-red-50" : ""}`}>{cel(l, "assento", `text-center font-semibold ${bordaVisivel(l, "assento")}`)}</td>
                 <td className="min-w-[210px] print:min-w-0 border border-slate-300 px-0.5">
                   <div className="flex items-center gap-1">
@@ -158,10 +167,11 @@ export function ListaPassageiros({ viagemId, linhas, bancos }: { viagemId: strin
                     <div className={`flex-1 ${l.contratante ? "font-semibold" : ""}`}>{cel(l, "nome")}</div>
                   </div>
                   <div className="px-1 text-[10px] text-slate-500">
-                    {l.contratante ? `contratante${l.tamanhoGrupo > 1 ? ` · grupo de ${l.tamanhoGrupo}` : ""}` : `com ${l.nomeContratante.split(/\s+/)[0] ?? ""}`}
-                    {!ocupaBanco(l) ? <b className="ml-1 text-sky-700">· criança de colo, sem banco</b> : null}
+                    {l.contratante ? `contratante${grupo.length > 1 ? ` · grupo de ${grupoConta}${grupo.length > grupoConta ? ` + ${grupo.length - grupoConta} de colo` : ""}` : ""}` : `com ${l.nomeContratante.split(/\s+/)[0] ?? ""}`}
+                    {!conta ? <b className="ml-1 rounded border border-sky-700 px-1 text-sky-800">CRIANÇA DE COLO</b> : null}
                     {l.menor ? <b className="ml-1 text-orange-700">· {l.menor}</b> : null}
                     <span className="ml-1">· {l.codigo}</span>
+                    {gestao && l.adicionado ? <TirarPassageiro codigo={l.codigo} ordem={l.ordem} nome={l.nome} /> : null}
                     {ordem === "embarque" && l.embarque && l.embarque !== l.embarqueGrupo ? <b className="ml-1 hidden print:inline">· embarca em {l.embarque}</b> : null}
                   </div>
                 </td>

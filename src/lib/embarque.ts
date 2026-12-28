@@ -25,6 +25,8 @@ export type Passageiro = {
   assento: string; obs: string;
   /** criança de colo: na idade isenta da viagem e sem pagar (quem pagou tem banco) */
   colo: boolean;
+  /** incluído pelo CRM depois da reserva feita (só estes podem ser tirados por aqui) */
+  adicionado: boolean;
 };
 
 export function listaDeEmbarque(linhas: LinhaReserva[], viagem?: ViagemPreco): Passageiro[] {
@@ -44,14 +46,14 @@ export function listaDeEmbarque(linhas: LinhaReserva[], viagem?: ViagemPreco): P
       const d = l.dados as Record<string, unknown>;
       const a = aut.get(l.ordem);
       const idadeViagem = viagem ? idadeNaViagem(isoDe(d.Nascimento), viagem) : null;
-      const colo = !!viagem && idadeViagem != null && idadeViagem >= 0 && idadeViagem <= isentaAteDa(viagem) && !(numeroBr(d["Valor do passageiro"]) > 0);
+      const colo = d._crm_colo === true || (!!viagem && idadeViagem != null && idadeViagem >= 0 && idadeViagem <= isentaAteDa(viagem) && !(numeroBr(d["Valor do passageiro"]) > 0));
       out.push({
         codigo: l.codigo, status: l.status ?? "", nome: String(d.Nome ?? l.nome ?? ""), rg: String(d.RG ?? ""), cpf: String(d.CPF ?? ""),
         nascimento: String(d.Nascimento ?? ""), idade: a ? a.idade : idadePeloNascimento(String(d.Nascimento ?? "")) ?? (d.Idade && Number(d.Idade) < 130 ? Number(d.Idade) : null), telefone: String(d.Telefone ?? ""),
         embarque: String(d.Embarque ?? ""), emergencia: [d["Emergência (nome)"], d["Emergência (tel.)"]].filter(Boolean).join(" - "),
         menor: !!a,
         autorizacao: !a ? null : !a.exigir ? "nao_precisa" : a.pendente.length ? "pendente" : a.entregue ? "entregue" : "a_entregar",
-        assento: String(d._crm_assento ?? ""), obs: String(d._crm_obs_lista ?? ""), colo,
+        assento: String(d._crm_assento ?? ""), obs: String(d._crm_obs_lista ?? ""), colo, adicionado: d._crm_adicionado === true,
         contratante: l === c, ordem: l.ordem, nomeContratante, embarqueGrupo: embarqueGrupo || String(d.Embarque ?? ""), tamanhoGrupo: ls.length,
       });
     }

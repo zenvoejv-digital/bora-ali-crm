@@ -4,7 +4,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getPerfil } from "@/lib/sessao";
 import { classificar, DIAS_AVISO_QUITAR, type Lembrete, type Lotada, type Quitacao, type ResumoLembretes } from "@/lib/lembretes";
-import { contarOcupadas, dataTextoAuto } from "@/lib/viagens";
+import { contarOcupadas, lerLinhasVaga, dataTextoAuto } from "@/lib/viagens";
 import { prazoDeQuitar } from "@/lib/reservas";
 
 type ClienteSupa = Awaited<ReturnType<typeof createClient>>;
@@ -15,9 +15,9 @@ export async function viagensLotadas(db: LeitorReservas, agora = new Date()): Pr
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
   const [v, r] = await Promise.all([
     db.from("viagens").select("id, destino, data_ida, data_volta, data_texto, vagas").eq("ativo", true).not("vagas", "is", null).gte("data_ida", hoje).limit(500),
-    db.from("reservas").select("viagem_id, status").not("viagem_id", "is", null).limit(20000),
+    lerLinhasVaga((campos) => db.from("reservas").select(campos).not("viagem_id", "is", null).limit(20000)),
   ]);
-  const ocup = contarOcupadas((r.data ?? []) as { viagem_id: string | null; status: string | null }[]);
+  const ocup = contarOcupadas(r);
   return ((v.data ?? []) as { id: string; destino: string; data_ida: string; data_volta: string | null; data_texto: string | null; vagas: number }[])
     .filter((x) => x.vagas > 0 && (ocup[x.id] ?? 0) >= x.vagas)
     .map((x) => ({ id: x.id, destino: x.destino, data: x.data_texto?.trim() || dataTextoAuto(x.data_ida, x.data_volta), vagas: x.vagas, ocupadas: ocup[x.id] ?? 0 }));

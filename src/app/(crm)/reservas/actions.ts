@@ -8,6 +8,7 @@ import { STATUS_RESERVA, type StatusReserva } from "@/lib/reserva-site";
 import { anotar, apagarComprovante, excluirReservaPerdida, linhasDaReserva, mudarStatus, novoPrazo, receberComprovante } from "@/lib/reserva-servidor";
 import { reservaSiteSchema } from "@/lib/reserva-site";
 import { registrarReserva } from "@/lib/registrar-reserva";
+import { adicionarPassageiro, tirarPassageiro, type NovoPassageiro } from "@/lib/passageiros-reserva";
 import { lerValorDigitado } from "@/lib/valores-reserva";
 import { CAMPOS_EDITAVEIS, editarPassageiro, editarValores, type Edicao } from "@/lib/editar-reserva";
 import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE, tipoDoComprovante } from "@/lib/comprovante";
@@ -356,4 +357,27 @@ export async function tirarComprovanteDoDrive(codigo: string): Promise<{ ok: boo
     .eq("id", c.id);
   revalidarReserva(codigo);
   return error ? { ok: false, mensagem: "Não foi possível excluir agora. Tente de novo." } : { ok: true, mensagem: "Comprovante tirado da reserva." };
+}
+
+/** Inclui um acompanhante ou uma criança de colo numa reserva já feita (loja ou site). */
+export async function adicionarPassageiroReserva(codigo: string, novo: NovoPassageiro): Promise<{ ok: boolean; mensagem: string }> {
+  const p = await podeMexer(codigo);
+  if ("erro" in p) return { ok: false, mensagem: p.erro ?? "Erro." };
+  const r = await adicionarPassageiro(p.admin, codigo, novo, p.perfil.nome);
+  if (r.ok) revalidarLista(codigo);
+  return r;
+}
+
+/** Tira um passageiro que foi incluído pelo CRM por engano. */
+export async function tirarPassageiroReserva(codigo: string, ordem: number): Promise<{ ok: boolean; mensagem: string }> {
+  const p = await podeMexer(codigo);
+  if ("erro" in p) return { ok: false, mensagem: p.erro ?? "Erro." };
+  const r = await tirarPassageiro(p.admin, codigo, ordem, p.perfil.nome);
+  if (r.ok) revalidarLista(codigo);
+  return r;
+}
+
+function revalidarLista(codigo: string) {
+  revalidarReserva(codigo);
+  revalidatePath("/pacotes/[id]/embarque", "page");
 }

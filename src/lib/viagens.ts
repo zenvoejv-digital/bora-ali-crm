@@ -257,11 +257,27 @@ export function deViagemDaPlanilha(v: ViagemSite & { criancas?: { isentaAte: num
 
 /** Lugares ocupados por viagem (cancelada e prazo vencido não ocupam). */
 export const STATUS_SEM_VAGA = ["Cancelada", "Prazo vencido"];
-export function contarOcupadas(linhas: { viagem_id: string | null; status: string | null }[]): Record<string, number> {
+/** Campos que dizem se a linha usa vaga (criança de colo incluída pelo gestor não usa, a não ser que tenha assento). */
+export const CAMPOS_VAGA = "viagem_id, status, colo:dados->_crm_colo, assento:dados->>_crm_assento" as const;
+export type LinhaVaga = { status: string | null; colo?: unknown; assento?: unknown };
+export function usaVaga(l: LinhaVaga): boolean {
+  if (STATUS_SEM_VAGA.includes(l.status ?? "")) return false;
+  const assento = String(l.assento ?? "");
+  return l.colo !== true || (!!assento && assento !== "COLO");
+}
+export function contarOcupadas(linhas: (LinhaVaga & { viagem_id: string | null })[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const l of linhas) {
-    if (!l.viagem_id || STATUS_SEM_VAGA.includes(l.status ?? "")) continue;
+    if (!l.viagem_id || !usaVaga(l)) continue;
     out[l.viagem_id] = (out[l.viagem_id] ?? 0) + 1;
   }
   return out;
+}
+
+type RespostaVaga = PromiseLike<{ data: unknown; error: unknown }>;
+/** Lê as linhas para contar vagas. Se a leitura com os campos de colo falhar, conta todo mundo: nunca vende lugar a mais. */
+export async function lerLinhasVaga(ler: (campos: string) => RespostaVaga): Promise<(LinhaVaga & { viagem_id: string | null; codigo: string })[]> {
+  let r = await ler(`codigo, ${CAMPOS_VAGA}`);
+  if (r.error) r = await ler("codigo, viagem_id, status");
+  return (r.data ?? []) as (LinhaVaga & { viagem_id: string | null; codigo: string })[];
 }

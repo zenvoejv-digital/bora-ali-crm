@@ -3,7 +3,7 @@ import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { montarLinhas, type ReservaSite } from "@/lib/reserva-site";
 import { reservaParaPlanilha } from "@/lib/planilha";
-import { contarOcupadas } from "@/lib/viagens";
+import { contarOcupadas, lerLinhasVaga } from "@/lib/viagens";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 export type ResultadoReserva =
@@ -26,12 +26,12 @@ export async function registrarReserva(admin: Admin, d: ReservaSite, bruto: stri
   let valorViagem = d.viagem.valor || 0;
   // viagem já lotada (o cliente estava com a página antiga aberta): não aceita, o site oferece lista de espera
   try {
-    const [{ data: vg }, { data: oc }] = await Promise.all([
+    const [{ data: vg }, oc] = await Promise.all([
       admin.from("viagens").select("vagas, data_ida, valor").eq("id", d.viagem.id).maybeSingle(),
-      admin.from("reservas").select("viagem_id, status").eq("viagem_id", d.viagem.id),
+      lerLinhasVaga((campos) => admin.from("reservas").select(campos).eq("viagem_id", d.viagem.id)),
     ]);
     if (Number(vg?.valor) > 0) valorViagem = Number(vg?.valor);
-    const ja = contarOcupadas(oc ?? [])[d.viagem.id] ?? 0;
+    const ja = contarOcupadas(oc)[d.viagem.id] ?? 0;
     if (vg?.vagas != null && vg.vagas > 0 && ja >= vg.vagas) return { ok: false, esgotado: true, erro: "viagem esgotada", status: 200 };
     // faltando 10 dias ou menos: não existe sinal, a reserva é do valor total (o site já não mostra o sinal)
     const ida = vg?.data_ida ? Date.parse(`${vg.data_ida}T00:00:00-03:00`) : NaN;
@@ -57,11 +57,11 @@ export async function registrarReserva(admin: Admin, d: ReservaSite, bruto: stri
 
   // duas pessoas pegando a última vaga ao mesmo tempo: a reserva entra, mas fica marcada para o gestor ver
   try {
-    const [{ data: v }, { data: ocup }] = await Promise.all([
+    const [{ data: v }, ocup] = await Promise.all([
       admin.from("viagens").select("vagas").eq("id", d.viagem.id).maybeSingle(),
-      admin.from("reservas").select("viagem_id, status").eq("viagem_id", d.viagem.id),
+      lerLinhasVaga((campos) => admin.from("reservas").select(campos).eq("viagem_id", d.viagem.id)),
     ]);
-    const usadas = contarOcupadas(ocup ?? [])[d.viagem.id] ?? 0;
+    const usadas = contarOcupadas(ocup)[d.viagem.id] ?? 0;
     if (v?.vagas != null && usadas > v.vagas) {
       const obs = `${linhas[0].dados["Observações"] ?? ""} [ATENÇÃO: passou do limite de vagas (${usadas} de ${v.vagas}). Confirme com o cliente.]`.trim();
       await admin
