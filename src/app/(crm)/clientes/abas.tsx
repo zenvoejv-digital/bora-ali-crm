@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import clsx from "clsx";
 import { Cake, Megaphone, Users } from "lucide-react";
 import { hojeSP, MESES } from "@/lib/aniversario";

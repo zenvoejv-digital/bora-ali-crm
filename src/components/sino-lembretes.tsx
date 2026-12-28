@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -10,6 +10,7 @@ import { publicarLembretes, useLembretes } from "@/components/lembretes-store";
 import { ativarPush, desativarPush, iphoneSemApp, pushAtivoNesteAparelho, sincronizarPush, suportaPush } from "@/lib/push-cliente";
 
 const INTERVALO = 3 * 60 * 1000; // confere a cada 3 minutos
+const INTERVALO_MIN = 60 * 1000; // trocar de página ou voltar para a aba só confere de novo depois de 1 minuto
 const CHAVE_AVISADOS = "bora-ali:lembretes-avisados";
 
 function lerAvisados(): Record<string, number> {
@@ -114,7 +115,10 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
   const [erroPush, setErroPush] = useState("");
   const caixa = useRef<HTMLDivElement>(null);
 
+  const ultima = useRef(0);
   const atualizar = useCallback(async () => {
+    if (Date.now() - ultima.current < INTERVALO_MIN || document.visibilityState === "hidden") return;
+    ultima.current = Date.now();
     try {
       const res = await fetch("/api/lembretes", { cache: "no-store" });
       if (!res.ok || !res.headers.get("content-type")?.includes("json")) return;
@@ -127,6 +131,7 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
   }, []);
 
   useEffect(() => {
+    ultima.current = Date.now(); // a página acabou de trazer os lembretes do servidor
     publicarLembretes(inicial);
   }, [inicial]);
 

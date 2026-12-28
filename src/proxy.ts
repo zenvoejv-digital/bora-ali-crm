@@ -8,6 +8,9 @@ import { isRotaPublica } from "@/lib/rotas";
  * gestor, vendedor) é feita no layout do CRM e, no banco, pela RLS.
  */
 export async function proxy(request: NextRequest) {
+  // API pública do site e tarefas automáticas não usam login: não gasta processamento conferindo sessão
+  if (/^\/api\/(publico|cron)\//.test(request.nextUrl.pathname)) return NextResponse.next();
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

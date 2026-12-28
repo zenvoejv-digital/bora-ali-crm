@@ -13,12 +13,18 @@ export type Perfil = {
   papel: Papel;
 };
 
+/** Id de quem está logado. Conferir a assinatura do login custa processamento: uma vez só por requisição. */
+const getUserId = cache(async (): Promise<string | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return data?.claims?.sub ?? null;
+});
+
 /** Usuário logado + perfil do CRM. Memorizado por requisição. */
 export const getPerfil = cache(async (): Promise<Perfil | null> => {
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  const userId = claims?.claims?.sub;
+  const userId = await getUserId();
   if (!userId) return null;
+  const supabase = await createClient();
 
   const { data } = await supabase
     .from("crm_usuarios")
@@ -32,9 +38,7 @@ export const getPerfil = cache(async (): Promise<Perfil | null> => {
 
 /** Exige login e cadastro ativo no CRM. Quem está logado mas sem cadastro vai para /sem-acesso. */
 export async function exigirPerfil(): Promise<Perfil> {
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  if (!claims?.claims?.sub) redirect("/login");
+  if (!(await getUserId())) redirect("/login");
   const perfil = await getPerfil();
   if (!perfil) redirect("/sem-acesso");
   return perfil;

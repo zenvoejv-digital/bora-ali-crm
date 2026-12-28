@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { TITULO_PARTE, valorDaParte, type Parte } from "@/lib/comprovante";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Baby, ExternalLink, FileSignature, MessageCircle, Printer, Receipt } from "lucide-react";

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Fragment } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import clsx from "clsx";
 import { Baby, Bus, Store, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Receipt, Users } from "lucide-react";
 import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
+import { Paginacao, paginar } from "@/components/paginacao";
 import { SeloAniversario } from "@/components/selo-aniversario";
 import { agruparViagens, COR_ABA, corStatus, listarReservas, SEM_VAGA, STATUS_RESERVA, textoPrazoQuitar, type Reserva } from "@/lib/reservas";
 import { formatarData, formatarMoeda } from "@/lib/formato";
@@ -51,12 +52,15 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   const lista = todas.filter(
     (r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel) && (!soMenores || comAcompanhantes(r)),
   );
+  const { itens: naPagina, ...pg } = paginar(lista, params.pag, 20);
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
   // com uma situação escolhida, os quadros de cima ficam fechados para a lista aparecer logo
   const filtrando = !!statusSel || soMenores;
   const resolver = todas
     .filter((r) => (r.status === "Prazo vencido" || r.status === "Aguardando sinal" || r.decidir === "gestor") && (!viagemSel || r.viagemId === viagemSel))
     .sort((a, b) => Number(b.decidir === "gestor") - Number(a.decidir === "gestor") || (a.status === b.status ? 0 : a.status === "Prazo vencido" ? -1 : 1));
+  // as mais urgentes primeiro; o resto abre no botão (desenhar todas de uma vez pesa no servidor)
+  const resolverVisiveis = params.pendentes === "todas" ? resolver : resolver.slice(0, 8);
   // cobradas pelo botão e ainda na mesma situação: a mais antiga primeiro
   const cobradas = todas
     .filter((r) => r.aResolver && (!viagemSel || r.viagemId === viagemSel))
@@ -232,7 +236,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
             Prazo vencido, aguardando sinal e comprovantes para você decidir. Ao anexar (aqui ou o cliente pelo site), o valor é lido: se for o sinal ou a viagem toda, a situação muda sozinha. Se não bater, a reserva fica em andamento e você escolhe: pago, novo prazo ou perdida.
           </p>
           <ul className="grid gap-3 lg:grid-cols-2">
-            {resolver.map((r) => (
+            {resolverVisiveis.map((r) => (
               <li key={r.codigo} className={clsx("rounded-xl p-3 ring-1", r.status === "Prazo vencido" ? "bg-red-50/40 ring-red-200" : "bg-amber-50/40 ring-amber-200")}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -252,6 +256,11 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
               </li>
             ))}
           </ul>
+          {resolverVisiveis.length < resolver.length ? (
+            <Link href={`${link({ viagem: viagemSel, status: statusSel }).split("#")[0]}${viagemSel || statusSel || soMenores ? "&" : "?"}pendentes=todas#resolver`} className="botao-secundario mt-3">
+              Ver todas as {resolver.length} pendentes
+            </Link>
+          ) : null}
         </details>
       ) : null}
 
@@ -427,7 +436,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
 
       {soMenores ? (
         <div className="grid gap-4">
-          {lista.map((r) => {
+          {naPagina.map((r) => {
             const c = r.contratante;
             const para = destinatario(c);
             const menores = r.menores.filter((m) => !m.ehContratante);
@@ -473,7 +482,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {lista.map((r) => {
+              {naPagina.map((r) => {
                 const c = r.contratante;
                 const para = destinatario(c);
                 const wa = para.tel ? linkWa(para.tel, `Olá, ${primeiroNome(para.nome)}! Aqui é da Bora Ali Excursões, sobre a ${para.menor ? `reserva de ${primeiroNome(para.menor)}` : "sua reserva"} ${r.codigo} para ${r.destino} (${r.dataViagem}).`) : null;
@@ -564,6 +573,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         </div>
       </div>
       )}
+      <Paginacao {...pg} mostrados={naPagina.length} href={(n) => { const [u, ancora] = link({ viagem: viagemSel, status: statusSel }).split("#"); return `${u}${u.includes("?") ? "&" : "?"}pag=${n}#${ancora}`; }} />
     </>
   );
 }

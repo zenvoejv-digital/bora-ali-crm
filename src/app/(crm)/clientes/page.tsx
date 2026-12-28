@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import clsx from "clsx";
 import { Cake, MessageCircle, Search, SlidersHorizontal, UserPlus, X } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { CartaoAniversario } from "@/components/cartao-aniversario";
 import { exigirModulo, getMarca } from "@/lib/sessao";
 import { getModulo } from "@/lib/permissoes";
+import { Paginacao, paginar } from "@/components/paginacao";
 import { COR_RISCO, listarClientes, NOME_ORIGEM_CLIENTE, type Risco } from "@/lib/clientes";
 import { filtrarClientes, opcoesDeViagem, viagensQueBatem, type FiltroClientes } from "@/lib/filtro-clientes";
 import { aniversario, hojeSP, MESES, quandoAniversario } from "@/lib/aniversario";
@@ -38,11 +39,12 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
   const [todos, marca] = await Promise.all([listarClientes(q), getMarca()]);
   const filtrados = filtrarClientes(todos, filtro);
   const lista = riscoSel ? filtrados.filter((c) => c.risco === riscoSel) : filtrados;
+  const { itens: naPagina, ...pg } = paginar(lista, params.pag, 40);
   const opcoes = opcoesDeViagem(todos, filtro.viagens);
 
   const link = (risco: Risco | null) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (typeof v === "string" && v && k !== "risco") p.set(k, v);
+    for (const [k, v] of Object.entries(params)) if (typeof v === "string" && v && k !== "risco" && k !== "pag") p.set(k, v);
     if (risco) p.set("risco", risco);
     const s = p.toString();
     return s ? `/clientes?${s}` : "/clientes";
@@ -159,7 +161,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {lista.map((c) => {
+              {naPagina.map((c) => {
                 const wa = linkWhatsApp(c.telefone, `Olá, ${primeiroNome(c.nome)}! Aqui é da Bora Ali Excursões. Tudo bem?`);
                 const aniv = aniversario(c.nascimento);
                 const batem = filtro.destino || filtro.ano ? viagensQueBatem(c, filtro) : [];
@@ -230,6 +232,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
           </table>
         </div>
       </div>
+      <Paginacao {...pg} mostrados={naPagina.length} href={(n) => { const u = link(riscoSel); return `${u}${u.includes("?") ? "&" : "?"}pag=${n}`; }} />
     </>
   );
 }

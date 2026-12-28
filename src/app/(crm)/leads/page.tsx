@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import clsx from "clsx";
 import { MessageCircle } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
 import { listarEtapas, listarNegociacoes, NOME_ORIGEM } from "@/lib/funil";
+import { Paginacao, paginar } from "@/components/paginacao";
 import { corSegura } from "@/lib/marca";
 import { formatarData, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, mensagemLead } from "@/lib/whatsapp";
@@ -22,18 +23,13 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const filtro: Filtro =
     bruto === "todos" ? "todos" : etapas.some((e) => String(e.id) === bruto) ? (bruto as Filtro) : "abertos";
 
-  const etapaIds =
-    filtro === "todos"
-      ? undefined
-      : filtro === "abertos"
-        ? etapas.filter((e) => e.tipo === "aberta").map((e) => e.id)
-        : [Number(filtro)];
-
-  const [leads, todas] = await Promise.all([listarNegociacoes({ etapaIds }), listarNegociacoes()]);
+  const todas = await listarNegociacoes();
   const contagem = new Map<number, number>();
   todas.forEach((n) => contagem.set(n.etapa_id, (contagem.get(n.etapa_id) ?? 0) + 1));
   const abertas = new Set(etapas.filter((e) => e.tipo === "aberta").map((e) => e.id));
   const totalAbertos = todas.filter((n) => abertas.has(n.etapa_id)).length;
+  const doFiltro = filtro === "todos" ? todas : todas.filter((n) => (filtro === "abertos" ? abertas.has(n.etapa_id) : n.etapa_id === Number(filtro)));
+  const { itens: leads, ...pg } = paginar(doFiltro, params.pag, 40);
   const etapaPorId = new Map(etapas.map((e) => [e.id, e]));
 
   const abas: { valor: string; rotulo: string; qtd: number }[] = [
@@ -133,6 +129,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
           </table>
         </div>
       </div>
+      <Paginacao {...pg} mostrados={leads.length} href={(n) => `/leads?${new URLSearchParams({ ...(filtro === "abertos" ? {} : { etapa: filtro }), pag: String(n) })}`} />
     </>
   );
 }

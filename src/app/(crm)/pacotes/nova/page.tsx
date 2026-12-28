@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";

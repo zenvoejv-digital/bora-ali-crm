@@ -1,6 +1,8 @@
 import "server-only";
 
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { getPerfil } from "@/lib/sessao";
 import { classificar, DIAS_AVISO_QUITAR, type Lembrete, type Lotada, type Quitacao, type ResumoLembretes } from "@/lib/lembretes";
 import { contarOcupadas, dataTextoAuto } from "@/lib/viagens";
 import { prazoDeQuitar } from "@/lib/reservas";
@@ -35,19 +37,26 @@ export async function quitacoesProximas(db: LeitorReservas, agora = new Date()):
 
 /**
  * Lembretes abertos até o fim de hoje. O RLS já filtra: vendedor vê os dele,
- * admin e gestor veem os da equipe toda.
+ * admin e gestor veem os da equipe toda. Memorizado: o menu e a página usam o mesmo resultado.
  */
-export async function carregarLembretes(userId: string): Promise<ResumoLembretes> {
+export const carregarLembretes = cache(async (userId: string): Promise<ResumoLembretes> => {
   const agora = new Date();
   const fimDeHoje = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora)}T23:59:59-03:00`);
   const supabase = await createClient();
-  const { data } = await supabase
+  const eu = await getPerfil();
+  const gestao = !!eu && eu.papel !== "vendedor";
+  const [{ data }, quitacoes, lotadas] = await Promise.all([
+    supabase
     .from("agenda_itens")
     .select("id, titulo, quando, atendimento_id, responsavel_id, cliente:clientes ( nome ), responsavel:crm_usuarios!agenda_itens_responsavel_id_fkey ( nome )")
     .is("concluido_em", null)
     .lte("quando", fimDeHoje.toISOString())
     .order("quando")
-    .limit(200);
+    .limit(200),
+    // gestão (admin/gestor) também é avisada dos restantes a receber que vencem em até 5 dias
+    gestao ? quitacoesProximas(supabase, agora) : undefined,
+    gestao ? viagensLotadas(supabase, agora) : undefined,
+  ]);
   type Linha = {
     id: number;
     titulo: string;
@@ -67,10 +76,7 @@ export async function carregarLembretes(userId: string): Promise<ResumoLembretes
     meu: l.responsavel_id === userId,
   }));
   const resumo = classificar(itens, agora);
-  // gestão (admin/gestor) também é avisada dos restantes a receber que vencem em até 5 dias
-  const { data: eu } = await supabase.from("crm_usuarios").select("papel").eq("user_id", userId).maybeSingle();
-  if (eu && eu.papel !== "vendedor") {
-    [resumo.quitacoes, resumo.lotadas] = await Promise.all([quitacoesProximas(supabase, agora), viagensLotadas(supabase, agora)]);
-  }
+  if (quitacoes) resumo.quitacoes = quitacoes;
+  if (lotadas) resumo.lotadas = lotadas;
   return resumo;
-}
+});

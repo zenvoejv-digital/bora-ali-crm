@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/link";
 import { CircleAlert, CircleCheck, ExternalLink, X } from "lucide-react";
 import { editarCliente, fichaParaEditar, type FichaParaEditar } from "../actions";
 import type { EstadoAcao } from "@/components/form-acao";

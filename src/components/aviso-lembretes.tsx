@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { BellRing, Check } from "lucide-react";
 import { quandoRelativo, type ResumoLembretes } from "@/lib/lembretes";
 import { concluirItem } from "@/app/(crm)/agenda/actions";

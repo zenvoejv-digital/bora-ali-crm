@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Loader2, Trash2, TriangleAlert } from "lucide-react";
 import { Campo, FormAcao } from "@/components/form-acao";
 import { createClient } from "@/lib/supabase/client";

@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition, type DragEvent } from "react";
-import Link from "next/link";
+import { useMemo, useState, useSyncExternalStore, useTransition, type DragEvent } from "react";
+import Link from "@/components/link";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, MapPin, MessageCircle, MoreHorizontal, Search, Users } from "lucide-react";
 import { moverNegociacao } from "./actions";
@@ -25,8 +25,19 @@ export type CartaoKanban = {
   responsavel: string | null;
 };
 
-/** Quantos cartões mostrar nas etapas encerradas antes do "ver mais". */
-const LIMITE_ENCERRADAS = 15;
+/**
+ * Quantos cartões mostrar por etapa antes do "ver mais" (a busca procura em todos).
+ * Desenhar centenas de cartões de uma vez no servidor estourava o limite da Cloudflare (erro 1102).
+ */
+const LIMITE = 20;
+
+/** Só monta a versão da tela em uso (computador ou celular); antes as duas eram desenhadas sempre. */
+const TELA_GRANDE = "(min-width: 64rem)";
+function assinarTela(f: () => void) {
+  const m = window.matchMedia(TELA_GRANDE);
+  m.addEventListener("change", f);
+  return () => m.removeEventListener("change", f);
+}
 
 function norm(t: string) {
   return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -40,7 +51,8 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
   const [busca, setBusca] = useState("");
   const [verEncerradas, setVerEncerradas] = useState(false);
   const [abertaNoCelular, setAbertaNoCelular] = useState<number>(etapas.find((e) => e.tipo === "aberta")?.id ?? etapas[0]?.id);
-  const [expandidas, setExpandidas] = useState<Set<number>>(new Set());
+  const [limites, setLimites] = useState<Record<number, number>>({});
+  const telaGrande = useSyncExternalStore(assinarTela, () => window.matchMedia(TELA_GRANDE).matches, () => true);
   const [, iniciar] = useTransition();
 
   // caminho das setas: etapas abertas e depois "ganho" (Perdido só pelo menu)
@@ -171,8 +183,9 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
   function coluna(etapa: EtapaKanban, celular = false) {
     const todos = porEtapa.get(etapa.id) ?? [];
     const total = todos.reduce((s, c) => s + (c.valor ?? 0), 0);
-    const limitar = encerrada(etapa) && !expandidas.has(etapa.id) && todos.length > LIMITE_ENCERRADAS;
-    const itens = limitar ? todos.slice(0, LIMITE_ENCERRADAS) : todos;
+    const limite = limites[etapa.id] ?? LIMITE;
+    const limitar = todos.length > limite;
+    const itens = limitar ? todos.slice(0, limite) : todos;
     return (
       <section
         key={etapa.id}
@@ -196,8 +209,8 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
           {itens.map((c) => cartao(c))}
           {limitar ? (
             <li>
-              <button type="button" onClick={() => setExpandidas((s) => new Set(s).add(etapa.id))} className="w-full rounded-xl py-2 text-xs font-semibold text-primaria hover:bg-white">
-                Ver mais {todos.length - LIMITE_ENCERRADAS}
+              <button type="button" onClick={() => setLimites((l) => ({ ...l, [etapa.id]: limite + 40 }))} className="w-full rounded-xl py-2 text-xs font-semibold text-primaria hover:bg-white">
+                Ver mais ({todos.length - limite} restante{todos.length - limite === 1 ? "" : "s"})
               </button>
             </li>
           ) : null}
@@ -237,7 +250,7 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
       </div>
 
       {/* Computador: todas as etapas cabem na tela, sem rolar para o lado */}
-      <div className="hidden gap-3 lg:flex">
+      {telaGrande ? <div className="hidden gap-3 lg:flex">
         <div className="grid flex-1 gap-3" style={{ gridTemplateColumns: `repeat(${visiveis.length}, minmax(0, 1fr))` }}>
           {visiveis.map((e) => coluna(e))}
         </div>
@@ -266,10 +279,10 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
             })}
           </aside>
         ) : null}
-      </div>
+      </div> : null}
 
       {/* Celular e tablet: uma etapa por vez, escolhida nas abas */}
-      <div className="lg:hidden">
+      {telaGrande ? null : <div className="lg:hidden">
         <nav aria-label="Etapas do funil" className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {etapas.map((e) => (
             <button
@@ -289,7 +302,7 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
         </nav>
         {etapaCelular ? coluna(etapaCelular, true) : null}
         <p className="mt-2 text-xs text-slate-400">Use as setas do cartão para avançar ou voltar de etapa.</p>
-      </div>
+      </div>}
     </div>
   );
 }

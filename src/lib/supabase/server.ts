@@ -1,11 +1,12 @@
 import "server-only";
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { publicEnv } from "@/lib/env";
 
-/** Cliente Supabase do servidor, com a sessão (cookies) do usuário logado. RLS se aplica. */
-export async function createClient() {
+/** Cliente Supabase do servidor, com a sessão (cookies) do usuário logado. RLS se aplica. Um só por requisição. */
+export const createClient = cache(async () => {
   const cookieStore = await cookies();
 
   return createServerClient(
@@ -28,4 +29,4 @@ export async function createClient() {
       },
     },
   );
-}
+});

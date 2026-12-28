@@ -2,7 +2,7 @@
 
 import { enterProximoCampo } from "@/lib/enter-proximo-campo";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { useActionState, useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { CircleAlert, CircleCheck, ExternalLink, Pencil, Plus, TriangleAlert, Trash2, UserCheck } from "lucide-react";
 import { Campo } from "@/components/form-acao";
