@@ -53,6 +53,7 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
           gestao={perfil.papel !== "vendedor"}
           viagem={{ valor: s.valor, data: s.data, dataIda: s.dataIda, criancas: s.criancas }}
           viagemId={id}
+          destino={v.destino}
           bancos={v.vagas && v.vagas > 0 ? v.vagas : null}
           linhas={pax.map((p) => ({
             codigo: p.codigo, ordem: p.ordem, contratante: p.contratante, nomeContratante: p.nomeContratante, embarqueGrupo: p.embarqueGrupo,
