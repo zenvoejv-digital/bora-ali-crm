@@ -82,6 +82,16 @@ async function buscarParecidos(
   }));
 }
 
+/** Campo de busca de cliente: o CPF completo identifica a pessoa sem mandar os CPFs de todos para o navegador. */
+export async function idDoClientePorCpf(cpf: string): Promise<number | null> {
+  await exigirPerfil();
+  if (!cpfValido(cpf)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("clientes").select("id").eq("cpf", cpf.replace(/\D/g, "")).order("criado_em").limit(1);
+  if (error) throw new Error("Não foi possível procurar o CPF.");
+  return (data?.[0]?.id as number | undefined) ?? null;
+}
+
 export type ClienteMesmaData = { id: number; nome: string; cpfFinal: string | null; telefone: string | null; cidade: string | null; viagens: number };
 
 /** Quem já está cadastrado com esta data de nascimento (para achar o cliente antes de cadastrar de novo). */

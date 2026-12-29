@@ -9,6 +9,8 @@ import { anotar, apagarComprovante, excluirReservaPerdida, linhasDaReserva, muda
 import { reservaSiteSchema } from "@/lib/reserva-site";
 import { registrarReserva } from "@/lib/registrar-reserva";
 import { adicionarPassageiro, tirarPassageiro, type NovoPassageiro } from "@/lib/passageiros-reserva";
+import { cpfValido, formatarCpf, soDigitos } from "@/lib/cpf";
+import { nascimentoIso } from "@/lib/preencher-cadastro";
 import { lerValorDigitado } from "@/lib/valores-reserva";
 import { CAMPOS_EDITAVEIS, editarPassageiro, editarValores, type Edicao } from "@/lib/editar-reserva";
 import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE, tipoDoComprovante } from "@/lib/comprovante";
@@ -238,19 +240,28 @@ export async function criarReservaLoja(entrada: unknown): Promise<{ ok: true; co
   return { ok: true, codigo };
 }
 
-/** Cliente que já viajou: CPF ou RG + nascimento trazem o cadastro e a última reserva (só a equipe). */
-export async function buscarCadastroLoja(doc: string, nascimento: string): Promise<Record<string, string> | null> {
+/**
+ * Cliente que já viajou, só para a equipe logada: o CPF completo basta; pelo RG (que se repete entre estados)
+ * continua precisando do nascimento. No site público nada muda: lá é sempre CPF ou RG + nascimento.
+ */
+export async function buscarCadastroLoja(doc: string, nascimento = ""): Promise<Record<string, string> | null> {
   await exigirModulo("reservas");
   const d = String(doc ?? "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
-  if (d.length < 5 || !/^\d{4}-\d{2}-\d{2}$/.test(nascimento)) return null;
+  const porCpf = cpfValido(doc);
+  if (!porCpf && (d.length < 5 || !/^\d{4}-\d{2}-\d{2}$/.test(nascimento))) return null;
   const admin = createAdminClient();
   if (!admin) return null;
   const nascBr = nascimento.split("-").reverse().join("/");
   const norm = (v: unknown) => String(v ?? "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
-  const { data: clientes } = await admin.from("clientes").select("nome, cpf, rg, telefone, email, cep, rua, numero, complemento, bairro, cidade, emg_nome, emg_tel").eq("nascimento", nascimento).limit(50);
+  const fichas = admin.from("clientes").select("nome, cpf, nascimento, rg, telefone, email, cep, rua, numero, complemento, bairro, cidade, emg_nome, emg_tel");
+  const { data: clientes } = await (porCpf ? fichas.eq("cpf", soDigitos(doc)) : fichas.eq("nascimento", nascimento)).limit(50);
   const c = (clientes ?? []).find((x) => norm(x.cpf) === d || norm(x.rg) === d) as Record<string, string | null> | undefined;
-  const { data: rs } = await admin.from("reservas").select("tipo, cpf, dados, recebido_em").eq("dados->>Nascimento", nascBr).order("recebido_em", { ascending: false }).limit(50);
-  const r = (rs ?? []).find((x) => norm(x.cpf ?? (x.dados as Record<string, unknown>)?.CPF) === d || norm((x.dados as Record<string, unknown>)?.RG) === d || (c?.cpf && norm(x.cpf) === norm(c.cpf)));
+  const reservas = admin.from("reservas").select("tipo, cpf, dados, recebido_em");
+  const { data } = await (porCpf ? reservas.eq("cpf", formatarCpf(doc)) : reservas.eq("dados->>Nascimento", nascBr)).order("recebido_em", { ascending: false }).limit(50);
+  // como contratante a pessoa deu os próprios contatos; como acompanhante a linha pode trazer os do contratante
+  const ehContratante = (x: { tipo: unknown }) => /^Contratante/.test(String(x.tipo ?? ""));
+  const rs = [...(data ?? [])].sort((a, b) => Number(ehContratante(b)) - Number(ehContratante(a)));
+  const r = rs.find((x) => norm(x.cpf ?? (x.dados as Record<string, unknown>)?.CPF) === d || norm((x.dados as Record<string, unknown>)?.RG) === d || (c?.cpf && norm(x.cpf) === norm(c.cpf)));
   if (!c && !r) return null;
   const dr = ((r?.dados ?? {}) as Record<string, string>);
   const e = /^(.*?),\s*([^,]+?)(?:\s+-\s+(.*?))?\s+-\s+([^,]+),\s*(.*?)\s+-\s+CEP\s*([0-9.-]+)\s*$/.exec(dr["Endereço"] ?? "");
@@ -258,6 +269,7 @@ export async function buscarCadastroLoja(doc: string, nascimento: string): Promi
   return {
     nome: pick(c?.nome, dr.Nome),
     cpf: pick(c?.cpf, dr.CPF).replace(/\D/g, ""),
+    nascimento: pick(c?.nascimento, nascimentoIso(dr.Nascimento)),
     rg: pick(c?.rg, dr.RG),
     telefone: pick(c?.telefone, dr.Telefone),
     email: pick(c?.email, dr["E-mail"]),

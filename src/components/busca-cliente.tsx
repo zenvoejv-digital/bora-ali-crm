@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { normalizarNome } from "@/lib/duplicados";
+import { cpfValido } from "@/lib/cpf";
+import { idDoClientePorCpf } from "@/app/(crm)/clientes/actions";
 
 export type OpcaoCliente = {
   id: number;
@@ -40,14 +42,14 @@ export function filtrarOpcoes(
 }
 
 /**
- * Campo de cliente com busca: digite parte do nome (sem precisar de acento) ou do telefone.
+ * Campo de cliente com busca: digite o CPF completo, parte do nome (sem precisar de acento) ou do telefone.
  * Envia o id escolhido num campo escondido com o `name` informado.
  */
 export function BuscaCliente({
   opcoes,
   name = "cliente_id",
   required,
-  placeholder = "Digite o nome ou telefone…",
+  placeholder = "Digite o CPF, nome ou telefone…",
   aoEscolher,
   excluir,
 }: {
@@ -87,7 +89,28 @@ export function BuscaCliente({
     [opcoes, busca, excluir],
   );
 
+  // CPF completo: identifica o cliente na hora e já deixa escolhido
+  const ultima = useRef("");
+  const [avisoCpf, setAvisoCpf] = useState("");
+  async function mudarBusca(texto: string) {
+    setBusca(texto);
+    setAtivo(0);
+    setAberto(true);
+    ultima.current = texto;
+    setAvisoCpf("");
+    if (!/^[\d.\-\s]+$/.test(texto) || !cpfValido(texto)) return;
+    setAvisoCpf("Procurando o CPF…");
+    const id = await idDoClientePorCpf(texto).catch(() => undefined);
+    if (ultima.current !== texto) return;
+    if (id === undefined) return setAvisoCpf("Sem conexão. Tente de novo.");
+    const c = id === null ? undefined : opcoes.find((o) => o.id === id);
+    if (c && c.id !== excluir) escolher(c);
+    else setAvisoCpf(c ? "Esse CPF é deste mesmo cliente." : "Nenhum cliente com esse CPF.");
+  }
+
   function escolher(c: OpcaoCliente | null) {
+    ultima.current = "";
+    setAvisoCpf("");
     setEscolhido(c);
     setBusca("");
     setAberto(false);
@@ -152,11 +175,7 @@ export function BuscaCliente({
             placeholder={placeholder}
             // Um campo vazio com required impede enviar sem escolher; o valor real vai no campo escondido.
             required={required}
-            onChange={(e) => {
-              setBusca(e.target.value);
-              setAtivo(0);
-              setAberto(true);
-            }}
+            onChange={(e) => mudarBusca(e.target.value)}
             onFocus={() => setAberto(true)}
             onBlur={() => setTimeout(() => setAberto(false), 150)}
             onKeyDown={(e) => {
@@ -204,7 +223,7 @@ export function BuscaCliente({
               ))
             ) : (
               <li className="px-3 py-2 text-sm text-slate-500">
-                Nenhum cliente com esse nome.
+                {avisoCpf || "Nenhum cliente encontrado."}
               </li>
             )}
           </ul>

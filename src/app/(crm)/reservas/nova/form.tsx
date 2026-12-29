@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Save, Trash2, UserCheck } from "lucide-react";
 import { Campo } from "@/components/form-acao";
-import { cpfValido, formatarCpf } from "@/lib/cpf";
+import { cpfValido, diagnosticoCpf, formatarCpf } from "@/lib/cpf";
+import { aplicarCadastro, type Preenchidos } from "@/lib/preencher-cadastro";
 import type { FaixaCrianca } from "@/lib/viagens";
 import { idadeHoje, precoPassageiro, soValorTotal } from "@/lib/preco-passageiro";
 import { buscarCadastroLoja, criarReservaLoja } from "../actions";
@@ -16,8 +17,10 @@ export type ViagemLoja = {
   embarques: string[]; restam: number | null; vagas: number | null;
 };
 
-type Acomp = { nome: string; cpf: string; rg: string; nasc: string; valor: string; editado: boolean };
-const vazioAcomp = (): Acomp => ({ nome: "", cpf: "", rg: "", nasc: "", valor: "", editado: false });
+type AvisoCadastro = { texto: string; achou: boolean };
+const SEM_AVISO: AvisoCadastro = { texto: "", achou: false };
+type Acomp = { nome: string; cpf: string; rg: string; nasc: string; valor: string; editado: boolean; auto: Preenchidos; aviso: AvisoCadastro };
+const vazioAcomp = (): Acomp => ({ nome: "", cpf: "", rg: "", nasc: "", valor: "", editado: false, auto: {}, aviso: SEM_AVISO });
 
 const brl = (n: number) => formatoNumero("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 const numero = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
@@ -35,17 +38,33 @@ const cepFmt = (v: string) => { const d = v.replace(/\D/g, "").slice(0, 8); retu
 function prazo24hIso() { return new Date(Date.now() + 24 * 3600_000).toISOString(); }
 const pontoDe = (e: string) => e.split("·").map((x) => x.trim()).filter(Boolean).slice(0, 2).join(" · ");
 
+/** Avisa CPF digitado errado (completo, mas que não confere). */
+const dicaCpf = (cpf: string) => (diagnosticoCpf(cpf).estado === "invalido" ? "Este CPF não confere. Veja se algum número está errado." : "");
+
+function Aviso({ texto, achou }: AvisoCadastro) {
+  if (!texto) return null;
+  return (
+    <p role="status" className={`mb-3 flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm ${achou ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
+      {achou ? <UserCheck className="size-4 shrink-0" aria-hidden /> : null} {texto}
+    </p>
+  );
+}
+
 export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
   const router = useRouter();
   const [salvando, iniciar] = useTransition();
   const [erro, setErro] = useState("");
-  const [aviso, setAviso] = useState("");
+  const [aviso, setAviso] = useState(SEM_AVISO);
   const [viagemId, setViagemId] = useState("");
   const [f, setF] = useState({
     nome: "", cpf: "", rg: "", nasc: "", tel: "", email: "", cep: "", rua: "", num: "", comp: "", bairro: "", cidade: "",
     embarque: "", emgNome: "", emgTel: "", valor: "", valorEditado: false, saude: "", obs: "", novidades: true,
     forma: "Pix", parcelas: 1, quitar: false,
   });
+  // o que está na tela agora e o que veio do cadastro (a busca responde depois de o gestor continuar digitando)
+  const atual = useRef(f);
+  const autoC = useRef<Preenchidos>({});
+  useEffect(() => { atual.current = f; }, [f]);
   const [acomps, setAcomps] = useState<Acomp[]>([]);
   const v = viagens.find((x) => x.id === viagemId);
   const set = (k: keyof typeof f, val: string | boolean | number) => setF((o) => ({ ...o, [k]: val }));
@@ -66,23 +85,42 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
   const deColo = precos.filter((p, i) => p?.isento && !(valores[i] > 0)).length;
   const faltaVaga = v && v.restam != null && pax - deColo > v.restam;
 
+  /** CPF completo identifica o cliente sozinho; pelo RG ainda precisa do nascimento. */
   async function buscar(doc: string, nasc: string, onde: "c" | number) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(nasc) || doc.replace(/[^0-9A-Za-z]/g, "").length < 5) return;
-    const d = await buscarCadastroLoja(doc, nasc);
-    if (!d) return;
+    const porCpf = cpfValido(doc);
+    if (!porCpf && (!/^\d{4}-\d{2}-\d{2}$/.test(nasc) || doc.replace(/[^0-9A-Za-z]/g, "").length < 5)) return;
+    const avisar = (texto: string, achou = false) =>
+      onde === "c" ? setAviso({ texto, achou }) : setAcomps((l) => l.map((a, i) => (i === onde ? { ...a, aviso: { texto, achou } } : a)));
+    avisar("Procurando cadastro…");
+    let d: Record<string, string> | null;
+    try {
+      d = await buscarCadastroLoja(doc, nasc);
+    } catch {
+      return avisar("Sem conexão para procurar o cadastro. Preencha à mão.");
+    }
+    // a resposta só vale se o documento na tela ainda for o mesmo
+    const mesmo = (x: { cpf: string; rg: string }) => (porCpf ? x.cpf : x.rg) === doc;
+    const aviso = d
+      ? { texto: `Cliente encontrado: ${d.nome}. Dados preenchidos, confira antes de salvar.`, achou: true }
+      : { texto: porCpf ? "CPF ainda sem cadastro. Preencha os dados." : "", achou: false };
     if (onde === "c") {
-      setF((o) => {
-        const n = { ...o };
-        const put = (k: keyof typeof o, val: string) => { if (val && !String(o[k] ?? "").trim()) (n as Record<string, unknown>)[k] = val; };
-        put("nome", d.nome); put("cpf", d.cpf ? formatarCpf(d.cpf) : ""); put("rg", d.rg); put("tel", d.telefone ? tel(d.telefone) : "");
-        put("email", d.email); put("cep", d.cep ? cepFmt(d.cep) : ""); put("rua", d.rua); put("num", d.numero); put("comp", d.complemento);
-        put("bairro", d.bairro); put("cidade", d.cidade); put("emgNome", d.emgNome); put("emgTel", d.emgTel ? tel(d.emgTel) : "");
-        if (!o.embarque && d.embarque && v?.embarques.some((e) => pontoDe(e) === d.embarque)) n.embarque = d.embarque;
-        return n;
-      });
-      setAviso(`Cliente encontrado: ${d.nome}. Dados preenchidos, confira antes de salvar.`);
+      const cad = d && {
+        nome: d.nome, cpf: d.cpf ? formatarCpf(d.cpf) : "", rg: d.rg, nasc: d.nascimento, tel: d.telefone ? tel(d.telefone) : "", email: d.email,
+        cep: d.cep ? cepFmt(d.cep) : "", rua: d.rua, num: d.numero, comp: d.complemento, bairro: d.bairro, cidade: d.cidade,
+        emgNome: d.emgNome, emgTel: d.emgTel ? tel(d.emgTel) : "", embarque: v?.embarques.some((e) => pontoDe(e) === d.embarque) ? d.embarque : "",
+      };
+      if (!mesmo(atual.current)) return;
+      const r = aplicarCadastro(atual.current, autoC.current, cad);
+      autoC.current = r.auto;
+      setF(r.form);
+      setAviso(aviso);
     } else {
-      setAcomps((l) => l.map((a, i) => (i === onde ? { ...a, nome: a.nome || d.nome, cpf: a.cpf || (d.cpf ? formatarCpf(d.cpf) : ""), rg: a.rg || d.rg } : a)));
+      const cad = d && { nome: d.nome, cpf: d.cpf ? formatarCpf(d.cpf) : "", rg: d.rg, nasc: d.nascimento };
+      setAcomps((l) => l.map((a, i) => {
+        if (i !== onde || !mesmo(a)) return a;
+        const r = aplicarCadastro(a, a.auto, cad);
+        return { ...r.form, auto: r.auto, aviso };
+      }));
     }
   }
 
@@ -141,12 +179,12 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
 
         <section className="cartao p-5">
           <h2 className="mb-1 text-base font-semibold text-slate-900">2. Contratante</h2>
-          <p className="mb-3 text-xs text-slate-500">Cliente que já viajou: digite o CPF ou o RG e a data de nascimento que o resto é preenchido.</p>
-          {aviso ? <p className="mb-3 flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"><UserCheck className="size-4" aria-hidden /> {aviso}</p> : null}
+          <p className="mb-3 text-xs text-slate-500">Cliente que já viajou: digite só o CPF que o resto é preenchido. Sem o CPF, use o RG e a data de nascimento.</p>
+          <Aviso {...aviso} />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Campo rotulo="CPF *"><input className="campo" inputMode="numeric" value={f.cpf} onChange={(e) => set("cpf", formatarCpf(e.target.value))} onBlur={() => buscar(f.cpf, f.nasc, "c")} /></Campo>
-            <Campo rotulo="RG (opcional)"><input className="campo" value={f.rg} onChange={(e) => set("rg", e.target.value)} onBlur={() => buscar(cpfValido(f.cpf) ? f.cpf : f.rg, f.nasc, "c")} /></Campo>
-            <Campo rotulo="Nascimento *"><input className="campo" type="date" value={f.nasc} onChange={(e) => set("nasc", e.target.value)} onBlur={() => buscar(cpfValido(f.cpf) ? f.cpf : f.rg, f.nasc, "c")} /></Campo>
+            <Campo rotulo="CPF *" dica={dicaCpf(f.cpf)}><input className="campo" inputMode="numeric" autoComplete="off" value={f.cpf} onChange={(e) => { const cpf = formatarCpf(e.target.value); if (cpf === f.cpf) return; atual.current = { ...atual.current, cpf }; set("cpf", cpf); if (cpfValido(cpf)) buscar(cpf, "", "c"); else setAviso(SEM_AVISO); }} /></Campo>
+            <Campo rotulo="RG (opcional)"><input className="campo" value={f.rg} onChange={(e) => set("rg", e.target.value)} onBlur={() => { if (!f.cpf) buscar(f.rg, f.nasc, "c"); }} /></Campo>
+            <Campo rotulo="Nascimento *"><input className="campo" type="date" value={f.nasc} onChange={(e) => set("nasc", e.target.value)} onBlur={() => { if (!f.cpf) buscar(f.rg, f.nasc, "c"); }} /></Campo>
             <div className="sm:col-span-2"><Campo rotulo="Nome completo *"><input className="campo" value={f.nome} onChange={(e) => set("nome", e.target.value)} /></Campo></div>
             <Campo rotulo="WhatsApp *"><input className="campo" inputMode="tel" value={f.tel} onChange={(e) => set("tel", tel(e.target.value))} /></Campo>
             <div className="sm:col-span-2"><Campo rotulo="E-mail"><input className="campo" type="email" value={f.email} onChange={(e) => set("email", e.target.value)} /></Campo></div>
@@ -185,10 +223,11 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
                   <p className="text-sm font-semibold text-slate-700">Acompanhante {i + 1}</p>
                   <button type="button" onClick={() => setAcomps((l) => l.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={`Tirar acompanhante ${i + 1}`}><Trash2 className="size-4" aria-hidden /></button>
                 </div>
+                <Aviso {...a.aviso} />
                 <div className="grid gap-3 sm:grid-cols-4">
-                  <Campo rotulo="CPF"><input className="campo" inputMode="numeric" value={a.cpf} onChange={(e) => setAcomps((l) => l.map((x, j) => (j === i ? { ...x, cpf: formatarCpf(e.target.value) } : x)))} onBlur={() => buscar(cpfValido(a.cpf) ? a.cpf : a.rg, a.nasc, i)} /></Campo>
-                  <Campo rotulo="RG"><input className="campo" value={a.rg} onChange={(e) => setAcomps((l) => l.map((x, j) => (j === i ? { ...x, rg: e.target.value } : x)))} onBlur={() => buscar(cpfValido(a.cpf) ? a.cpf : a.rg, a.nasc, i)} /></Campo>
-                  <Campo rotulo="Nascimento *"><input className="campo" type="date" value={a.nasc} onChange={(e) => setAcomps((l) => l.map((x, j) => (j === i ? { ...x, nasc: e.target.value } : x)))} onBlur={() => buscar(cpfValido(a.cpf) ? a.cpf : a.rg, a.nasc, i)} /></Campo>
+                  <Campo rotulo="CPF" dica={dicaCpf(a.cpf)}><input className="campo" inputMode="numeric" autoComplete="off" value={a.cpf} onChange={(e) => { const cpf = formatarCpf(e.target.value); if (cpf === a.cpf) return; setAcomps((l) => l.map((x, j) => (j === i ? { ...x, cpf, aviso: SEM_AVISO } : x))); if (cpfValido(cpf)) buscar(cpf, "", i); }} /></Campo>
+                  <Campo rotulo="RG"><input className="campo" value={a.rg} onChange={(e) => setAcomps((l) => l.map((x, j) => (j === i ? { ...x, rg: e.target.value } : x)))} onBlur={() => { if (!a.cpf) buscar(a.rg, a.nasc, i); }} /></Campo>
+                  <Campo rotulo="Nascimento *"><input className="campo" type="date" value={a.nasc} onChange={(e) => setAcomps((l) => l.map((x, j) => (j === i ? { ...x, nasc: e.target.value } : x)))} onBlur={() => { if (!a.cpf) buscar(a.rg, a.nasc, i); }} /></Campo>
                   <Campo rotulo="Valor" dica={precos[i]?.rotulo ?? ""}>
                     <input className="campo" inputMode="decimal" value={a.editado ? a.valor : String(precos[i]?.valor ?? "").replace(".", ",")} onChange={(e) => setAcomps((l) => l.map((x, j) => (j === i ? { ...x, valor: e.target.value, editado: true } : x)))} />
                   </Campo>
