@@ -102,7 +102,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6" aria-label="Resumo">
         {[
           { t: "Reservas ativas", v: ativas.length, n: `${todas.length} no total` },
-          { t: "Passageiros", v: ativas.reduce((s, r) => s + r.passageiros.length, 0), n: "sem canceladas/vencidas" },
+          { t: "Passageiros", v: ativas.reduce((s, r) => s + r.lugares, 0), n: "sem canceladas, vencidas e crianças de colo" },
           { t: "Aguardando sinal", v: todas.filter((r) => r.status === "Aguardando sinal").length, n: "precisam pagar para garantir a vaga" },
           {
             t: "Falta quitar",
@@ -302,14 +302,12 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         // viagem escolhida: quem está confirmado (sinal pago ou pago), por ponto de embarque
         const v = viagens.find((x) => x.id === viagemSel);
         if (!v) return null;
-        const conf = v.reservas
-          .filter((r) => r.status === "Pago" || r.status === "Sinal pago")
-          .flatMap((r) => r.passageiros.filter((p) => p.status !== "Cancelada").map((p) => ({ r, p })));
         const aguardando = v.reservas.filter((r) => r.status === "Aguardando sinal").flatMap((r) => r.passageiros.filter((p) => p.status !== "Cancelada").map((p) => ({ r, p })));
         const nomeDe = (p: Reserva["contratante"]) => String(p.dados?.Nome ?? p.nome ?? "").trim();
         const embDe = (p: Reserva["contratante"]) => String(p.dados?.Embarque ?? p.embarque ?? "").trim() || "Sem ponto de embarque";
         // por ponto de embarque do contratante; dentro, cada reserva junta (contratante e acompanhantes)
         const reservasConf = v.reservas.filter((r) => r.status === "Pago" || r.status === "Sinal pago");
+        const coloConf = reservasConf.reduce((s, r) => s + r.deColo, 0);
         const porEmbarque = new Map<string, Reserva[]>();
         for (const r of reservasConf) porEmbarque.set(embDe(r.contratante), [...(porEmbarque.get(embDe(r.contratante)) ?? []), r]);
         const ordemPax = (r: Reserva) => [...r.passageiros].filter((p) => p.status !== "Cancelada").sort((a, b) => Number(/^Contratante/.test(b.tipo ?? "")) - Number(/^Contratante/.test(a.tipo ?? "")) || a.ordem - b.ordem);
@@ -320,15 +318,15 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                 Confirmados · {v.destino} <span className="font-normal text-slate-500">{v.data}</span>
               </h3>
               <span className="text-sm text-slate-500">
-                <strong className="text-slate-900">{conf.length}</strong> {conf.length === 1 ? "pessoa confirmada" : "pessoas confirmadas"}
-                {aguardando.length ? <> · <strong className="text-amber-700">{aguardando.length}</strong> aguardando sinal</> : null}
+                <strong className="text-slate-900">{v.confirmados}</strong> {v.confirmados === 1 ? "pessoa confirmada" : "pessoas confirmadas"}{coloConf ? ` + ${coloConf} de colo` : ""}
+                {v.aguardando ? <> · <strong className="text-amber-700">{v.aguardando}</strong> aguardando sinal</> : null}
               </span>
             </div>
-            {conf.length ? (
+            {reservasConf.length ? (
               <div className="grid gap-4 md:grid-cols-2">
                 {[...porEmbarque.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([emb, rs]) => (
                   <div key={emb}>
-                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">🚌 {emb} · {rs.reduce((t, r) => t + ordemPax(r).length, 0)} pessoas · {rs.length} reserva{rs.length === 1 ? "" : "s"}</p>
+                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">🚌 {emb} · {rs.reduce((t, r) => t + r.lugares, 0)} pessoas · {rs.length} reserva{rs.length === 1 ? "" : "s"}</p>
                     <ul className="space-y-2">
                       {[...rs].sort((a, b) => nomeDe(a.contratante).localeCompare(nomeDe(b.contratante))).map((r) => {
                         const ps = ordemPax(r);
@@ -394,6 +392,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
               <span><strong className="text-slate-900">{v.confirmados}</strong> confirmados</span>
               <span><strong className="text-slate-900">{v.aguardando}</strong> aguardando</span>
+              {v.deColo ? <span className="text-slate-500">+ {v.deColo} de colo (não conta{v.deColo === 1 ? "" : "m"})</span> : null}
               <span>{formatarMoeda(v.receita)} garantidos</span>
               {(() => {
                 const n = v.reservas.filter((r) => !SEM_VAGA.includes(r.status)).reduce((s, r) => s + r.menores.length, 0);
@@ -506,7 +505,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                       <p className="text-xs text-slate-500">{r.dataViagem}{c.embarque ? ` · ${c.embarque}` : ""}</p>
                     </td>
                     <td className="px-5 py-3">
-                      <p className="flex items-center gap-1.5 text-slate-800"><Users className="size-3.5 text-slate-400" aria-hidden /> {r.passageiros.length}</p>
+                      <p className="flex items-center gap-1.5 text-slate-800"><Users className="size-3.5 text-slate-400" aria-hidden /> {r.lugares}{r.deColo ? <span className="text-xs text-slate-500">+ {r.deColo} de colo</span> : null}</p>
                       {r.passageiros.length > 1 ? (
                         <ul className="mt-0.5 max-w-[16rem] space-y-0.5 text-xs text-slate-500">
                           {r.passageiros.slice(1).map((p) => {

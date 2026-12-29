@@ -62,7 +62,7 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
   const reservas = todasReservas.filter((r) => !desde || (r.recebidoEm ?? "") >= desde);
   const vendidas = reservas.filter((r) => r.status === "Pago" || r.status === "Sinal pago");
   const faturamento = vendidas.reduce((s, r) => s + r.total, 0);
-  const passageiros = vendidas.reduce((s, r) => s + r.passageiros.length, 0);
+  const passageiros = vendidas.reduce((s, r) => s + r.lugares, 0);
   const perdidas = reservas.filter((r) => SEM_VAGA.includes(r.status)).length;
 
   const tipoEtapa = new Map(etapas.map((e) => [e.id, e.tipo]));
@@ -73,7 +73,7 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
 
   const porMes = somar(vendidas, (r) => (r.recebidoEm ?? "").slice(0, 7), (r) => r.total).sort((a, b) => b.rotulo.localeCompare(a.rotulo)).slice(0, 12)
     .map((l) => ({ ...l, rotulo: l.rotulo ? new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${l.rotulo}-15T12:00:00Z`)) : "—" }));
-  const porDestino = somar(vendidas, (r) => r.destino, (r) => r.passageiros.length).slice(0, 10);
+  const porDestino = somar(vendidas, (r) => r.destino, (r) => r.lugares).slice(0, 10);
   const porOrigem = somar(negociacoes, (n) => NOME_ORIGEM[n.origem] ?? n.origem, () => 1);
   const porVendedor = somar(negociacoes.filter((n) => tipoEtapa.get(n.etapa_id) === "ganho"), (n) => n.responsavel?.nome ?? "Sem responsável", () => 1);
   const porAtendente = somar((ats.data ?? []) as unknown as { autor: { nome: string } | null }[], (a) => a.autor?.nome ?? "—", () => 1);

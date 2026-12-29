@@ -262,7 +262,7 @@ export const STATUS_SEM_VAGA = ["Cancelada", "Prazo vencido"];
 export const CAMPOS_VAGA = "viagem_id, status, nascimento, valor_passageiro, colo:dados->_crm_colo, assento:dados->>_crm_assento" as const;
 /** Campos da viagem que dizem até que idade a criança vai no colo. */
 export const CAMPOS_COLO = "id, data_ida, valor, criancas_isenta_ate, criancas_faixas" as const;
-type ViagemColo = Pick<ViagemAgenda, "id" | "data_ida" | "valor" | "criancas_isenta_ate" | "criancas_faixas">;
+export type ViagemColo = Pick<ViagemAgenda, "id" | "data_ida" | "valor" | "criancas_isenta_ate" | "criancas_faixas">;
 export type LinhaVaga = { status: string | null; colo?: unknown; assento?: unknown };
 export function usaVaga(l: LinhaVaga): boolean {
   if (STATUS_SEM_VAGA.includes(l.status ?? "")) return false;
@@ -279,6 +279,7 @@ export function contarOcupadas(linhas: (LinhaVaga & { viagem_id: string | null }
 }
 
 type RespostaVaga = PromiseLike<{ data: unknown; error: unknown }>;
+export const regraColo = (v: ViagemColo) => ({ valor: Number(v.valor), data: "", dataIda: v.data_ida, criancas: { isentaAte: v.criancas_isenta_ate, faixas: v.criancas_faixas ?? [] } });
 type LinhaLida = LinhaVaga & { viagem_id: string | null; codigo: string };
 /**
  * Lê as linhas para contar vagas, já marcando a criança de colo (a incluída pelo gestor e a que veio do site: idade isenta e R$ 0).
@@ -292,8 +293,7 @@ export async function lerLinhasVaga(ler: (campos: string) => RespostaVaga, lerVi
     const vg = viagens.get(l.viagem_id ?? "");
     const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(l.nascimento ?? "");
     if (l.colo === true || !vg || !m || l.valor_passageiro == null) return l;
-    const regra = { valor: Number(vg.valor), data: "", dataIda: vg.data_ida, criancas: { isentaAte: vg.criancas_isenta_ate, faixas: vg.criancas_faixas ?? [] } };
-    return { ...l, colo: ehDeColo(regra, `${m[3]}-${m[2]}-${m[1]}`, Number(l.valor_passageiro)) };
+    return { ...l, colo: ehDeColo(regraColo(vg), `${m[3]}-${m[2]}-${m[1]}`, Number(l.valor_passageiro)) };
   });
 }
 /** Crianças de colo por viagem que ficaram fora da conta (a planilha conta todo mundo: o site desconta estas). */

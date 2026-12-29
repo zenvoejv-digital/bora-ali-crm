@@ -5,6 +5,9 @@ import { menoresDaReserva, type Menor } from "@/lib/menores";
 import { brl, numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
 import { ehParte, leituraAtual, pagouNoCartao, situacaoSemComprovante, TITULO_PARTE } from "@/lib/comprovante";
 import { oQueFazerAtual } from "@/lib/o-que-fazer";
+import { CAMPOS_COLO, regraColo, usaVaga, type ViagemColo } from "@/lib/viagens";
+import { ehDeColo } from "@/lib/preco-passageiro";
+import { isoDe } from "@/lib/autorizacao";
 import { descontosDaReserva, type DescontoAniversario } from "@/lib/desconto-aniversario";
 
 /** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
@@ -81,6 +84,10 @@ export type Reserva = {
   menores: Menor[];
   /** aniversariantes do mês da viagem e o desconto de 10% de cada um */
   aniversariantes: DescontoAniversario[];
+  /** quem ocupa lugar no ônibus (sem cancelados e sem criança de colo): é o número que aparece nas contagens */
+  lugares: number;
+  /** crianças de colo, que ficam fora da contagem */
+  deColo: number;
 };
 
 export type Viagem = {
@@ -89,6 +96,8 @@ export type Viagem = {
   data: string;
   reservas: Reserva[];
   passageiros: number;
+  /** crianças de colo: não contam em passageiros nem nas vagas */
+  deColo: number;
   confirmados: number;
   aguardando: number;
   receita: number;
@@ -181,7 +190,19 @@ export function dataAproximada(ddmm: string | null | undefined, referencia = new
   return d.getTime();
 }
 
-export function agruparReservas(linhas: LinhaReserva[], precos: Record<string, number> = {}): Reserva[] {
+/** Mesma regra das vagas da viagem: criança de colo não conta. Reserva toda cancelada mostra quantos eram. */
+function contarLugares(g: LinhaReserva[], v?: ViagemColo) {
+  const ativos = g.filter((l) => l.status !== "Cancelada");
+  const linhas = ativos.length ? ativos : g;
+  const lugares = linhas.filter((l) => {
+    const d = (l.dados ?? {}) as Record<string, unknown>;
+    const colo = d._crm_colo === true || (!!v && l.valor_passageiro !== null && ehDeColo(regraColo(v), isoDe(d.Nascimento), Number(l.valor_passageiro)));
+    return usaVaga({ status: "", colo, assento: d._crm_assento });
+  }).length;
+  return { lugares, deColo: linhas.length - lugares };
+}
+
+export function agruparReservas(linhas: LinhaReserva[], viagens: Record<string, ViagemColo> = {}): Reserva[] {
   const porCodigo = new Map<string, LinhaReserva[]>();
   for (const l of linhas) {
     const g = porCodigo.get(l.codigo) ?? [];
@@ -238,7 +259,8 @@ export function agruparReservas(linhas: LinhaReserva[], precos: Record<string, n
       })),
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
       menores: menoresDaReserva(g),
-      aniversariantes: descontosDaReserva(g, precos[c.viagem_id ?? ""]),
+      aniversariantes: descontosDaReserva(g, Number(viagens[c.viagem_id ?? ""]?.valor ?? 0)),
+      ...contarLugares(g, viagens[c.viagem_id ?? ""]),
       ...prazoDeQuitar(c.status ?? "", d, Number(c.total_reserva ?? 0)),
     });
   }
@@ -255,7 +277,7 @@ export async function listarReservas(filtro?: { clienteIds?: number[] }): Promis
     if (!codigos.length) return [];
     q = q.in("codigo", codigos);
   }
-  const [{ data, error }, { data: vs }] = await Promise.all([q, supabase.from("viagens").select("id, valor")]);
+  const [{ data, error }, { data: vs }] = await Promise.all([q, supabase.from("viagens").select(CAMPOS_COLO)]);
   if (error) throw new Error(`Erro ao carregar reservas: ${error.message}`);
   return agruparReservas(
     (data ?? []).map((l) => ({
@@ -263,7 +285,7 @@ export async function listarReservas(filtro?: { clienteIds?: number[] }): Promis
       total_reserva: l.total_reserva === null ? null : Number(l.total_reserva),
       valor_passageiro: l.valor_passageiro === null ? null : Number(l.valor_passageiro),
     })),
-    Object.fromEntries((vs ?? []).map((v) => [v.id as string, Number(v.valor) || 0])),
+    Object.fromEntries(((vs ?? []) as unknown as ViagemColo[]).map((v) => [v.id, v])),
   );
 }
 
@@ -271,11 +293,11 @@ export function agruparViagens(reservas: Reserva[]): Viagem[] {
   const m = new Map<string, Viagem>();
   for (const r of reservas) {
     const v = m.get(r.viagemId) ?? {
-      id: r.viagemId, destino: r.destino, data: r.dataViagem, reservas: [], passageiros: 0, confirmados: 0, aguardando: 0, receita: 0,
+      id: r.viagemId, destino: r.destino, data: r.dataViagem, reservas: [], passageiros: 0, deColo: 0, confirmados: 0, aguardando: 0, receita: 0,
       pagos: 0, faltaSinal: { pessoas: 0, reservas: 0 }, faltaQuitar: { pessoas: 0, reservas: 0, valor: 0 }, vencidos: { pessoas: 0, reservas: 0 }, aReceber: 0,
     };
     v.reservas.push(r);
-    const pessoas = r.passageiros.filter((p) => p.status !== "Cancelada").length || r.passageiros.length;
+    const pessoas = r.lugares;
     if (r.status === "Pago") v.pagos += pessoas;
     else if (r.status === "Sinal pago") {
       if (r.restante > 0) {
@@ -293,11 +315,12 @@ export function agruparViagens(reservas: Reserva[]): Viagem[] {
       v.vencidos.reservas += 1;
     }
     if (!SEM_VAGA.includes(r.status)) {
-      v.passageiros += r.passageiros.length;
+      v.passageiros += r.lugares;
+      v.deColo += r.deColo;
       if (r.status === "Pago" || r.status === "Sinal pago") {
-        v.confirmados += r.passageiros.length;
+        v.confirmados += r.lugares;
         v.receita += r.total;
-      } else v.aguardando += r.passageiros.length;
+      } else v.aguardando += r.lugares;
     }
     m.set(r.viagemId, v);
   }
