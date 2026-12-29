@@ -7,7 +7,6 @@ import { arrumarCampoLista, ocupaBanco, resumoBancos } from "@/lib/embarque";
 import { BotaoImprimir } from "./imprimir";
 import type { ViagemPreco } from "@/lib/preco-passageiro";
 import { AdicionarPassageiro, TirarPassageiro } from "./adicionar";
-import { GruposWhatsApp } from "./grupos-whatsapp";
 import { MapaBancos } from "./mapa-bancos";
 import { salvarCampoLista, type CampoLista } from "./actions";
 
@@ -20,7 +19,7 @@ export type LinhaLista = {
 type Ordem = "embarque" | "assento" | "nome";
 
 /** Lista de passageiros editável: clique numa célula, digite e saia do campo para salvar. Na impressão vira uma tabela simples. */
-export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, gestao }: { viagemId: string; destino: string; linhas: LinhaLista[]; bancos: number | null; viagem: ViagemPreco; gestao: boolean }) {
+export function ListaPassageiros({ viagemId, linhas, bancos, viagem, gestao }: { viagemId: string; linhas: LinhaLista[]; bancos: number | null; viagem: ViagemPreco; gestao: boolean }) {
   const [dados, setDados] = useState(linhas);
   const [ordem, setOrdem] = useState<Ordem>("embarque");
   const [estado, setEstado] = useState<Record<string, "salvando" | "ok" | "erro">>({});
@@ -128,8 +127,6 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
       </div>
 
       {gestao && dados.length ? <AdicionarPassageiro viagemId={viagemId} viagem={viagem} linhas={dados} /> : null}
-
-      {dados.length ? <GruposWhatsApp destino={destino} dataIda={viagem.dataIda ?? ""} linhas={dados} /> : null}
 
       <MapaBancos bancos={bancos} passageiros={dados} resumo={resumo} sentar={sentar} liberar={(l) => salvar(l, "assento", "")} />
 

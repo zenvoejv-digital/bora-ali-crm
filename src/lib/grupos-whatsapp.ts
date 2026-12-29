@@ -1,6 +1,6 @@
 /** Telefones da viagem separados por ponto de embarque, para criar os grupos no WhatsApp. Puro. */
 import { normalizarEmbarque } from "@/lib/embarques";
-import { telefoneWhatsApp } from "@/lib/whatsapp";
+import { primeiroNome, telefoneWhatsApp } from "@/lib/whatsapp";
 
 export type PassageiroGrupo = {
   codigo: string; contratante: boolean; nome: string; telefone: string; embarque: string; embarqueGrupo: string; status: string;
@@ -66,6 +66,17 @@ export function arquivoContatos(grupo: string, contatos: ContatoGrupo[]): string
       return ["BEGIN:VCARD", "VERSION:3.0", `N:;${nome};;;`, `FN:${nome}`, `TEL;TYPE=CELL:+${c.telefone}`, "END:VCARD", ""].join("\r\n");
     })
     .join("");
+}
+
+/** Só o endereço de convite do WhatsApp (o gestor cola a mensagem inteira às vezes). */
+export function linkDoGrupo(texto: string): string {
+  return /https:\/\/chat\.whatsapp\.com\/(?:invite\/)?[A-Za-z0-9_-]{10,}/.exec(texto)?.[0] ?? "";
+}
+
+export function mensagemConvite(o: { nome: string; destino: string; dataIda: string; ponto: string; link: string }): string {
+  const [, mes, dia] = o.dataIda.split("-");
+  const n = primeiroNome(o.nome);
+  return `Olá${n ? `, ${n}` : ""}! Aqui é da Bora Ali Excursões 💙🧡\n\nEste é o grupo da viagem para *${o.destino}*${dia ? ` (${dia}/${mes})` : ""}${o.ponto === SEM_PONTO ? "" : `, embarque em *${o.ponto}*`}. Toque no link para entrar:\n${o.link}`;
 }
 
 export function nomeDoArquivo(grupo: string): string {

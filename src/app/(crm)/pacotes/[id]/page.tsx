@@ -48,6 +48,7 @@ export default async function ViagemPage({ params, searchParams }: PageProps<"/p
           <div className="flex flex-wrap gap-2">
             <Link href={`/reservas?viagem=${encodeURIComponent(v.id)}`} className="botao-secundario">Ver reservas ({ocup})</Link>
             <Link href={`/pacotes/${encodeURIComponent(v.id)}/embarque`} className="botao-secundario">Lista de embarque</Link>
+            <Link href={`/pacotes/${encodeURIComponent(v.id)}/grupos`} className="botao-secundario">Grupos do WhatsApp</Link>
             <Link href={`/pacotes/${encodeURIComponent(v.id)}/pos-viagem`} className="botao-secundario">Pós-viagem</Link>
           </div>
         }

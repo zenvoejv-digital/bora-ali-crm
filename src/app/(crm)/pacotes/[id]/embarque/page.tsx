@@ -39,6 +39,7 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
         <Link href={`/pacotes/${encodeURIComponent(id)}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-primaria">
           <ArrowLeft className="size-4" aria-hidden /> {v.destino}
         </Link>
+        <Link href={`/pacotes/${encodeURIComponent(id)}/grupos`} className="botao-secundario">Grupos do WhatsApp</Link>
       </div>
       <style>{"@media print{@page{size:A4 portrait;margin:8mm}}"}</style>
       <div className="print:hidden"><AvisoPassageirosRepetidos grupos={repetidos} /></div>
@@ -53,7 +54,6 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
           gestao={perfil.papel !== "vendedor"}
           viagem={{ valor: s.valor, data: s.data, dataIda: s.dataIda, criancas: s.criancas }}
           viagemId={id}
-          destino={v.destino}
           bancos={v.vagas && v.vagas > 0 ? v.vagas : null}
           linhas={pax.map((p) => ({
             codigo: p.codigo, ordem: p.ordem, contratante: p.contratante, nomeContratante: p.nomeContratante, embarqueGrupo: p.embarqueGrupo,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aguardandoSinal, arquivoContatos, gruposDeEmbarque, nomeDoArquivo, nomeDoGrupo, telefoneLegivel } from "@/lib/grupos-whatsapp";
+import { aguardandoSinal, arquivoContatos, gruposDeEmbarque, linkDoGrupo, mensagemConvite, nomeDoArquivo, nomeDoGrupo, telefoneLegivel } from "@/lib/grupos-whatsapp";
 
 const p = (codigo: string, nome: string, telefone: string, embarque: string, contratante = true) =>
   ({ codigo, nome, telefone, embarque, embarqueGrupo: embarque, contratante, status: "Pago" });
@@ -37,6 +37,15 @@ describe("grupos do WhatsApp por ponto de embarque", () => {
     const v = arquivoContatos(nome, [{ telefone: "5511987654321", nome: "Ana; Souza", pessoas: [] }]);
     expect(v).toBe("BEGIN:VCARD\r\nVERSION:3.0\r\nN:;Ilhabela 02/01 Itu Tenda - Ana\\; Souza;;;\r\nFN:Ilhabela 02/01 Itu Tenda - Ana\\; Souza\r\nTEL;TYPE=CELL:+5511987654321\r\nEND:VCARD\r\n");
     expect(telefoneLegivel("5511987654321")).toBe("+55 11 98765-4321");
+  });
+  it("convite por link: aceita só link de grupo e monta a mensagem", () => {
+    const link = "https://chat.whatsapp.com/AbCdEf123456789";
+    expect(linkDoGrupo(`Entre no meu grupo: ${link} abraço`)).toBe(link);
+    expect(linkDoGrupo("https://exemplo.com/AbCdEf123456789")).toBe("");
+    const m = mensagemConvite({ nome: "ANA SOUZA", destino: "Ilhabela", dataIda: "2027-01-02", ponto: "Itu · Tenda", link });
+    expect(m).toContain("Olá, Ana!");
+    expect(m).toContain("*Ilhabela* (02/01), embarque em *Itu · Tenda*");
+    expect(m.endsWith(link)).toBe(true);
   });
   it("reconhece quem não pagou o sinal", () => {
     expect(["Aguardando sinal", "Sinal pago", "Pago"].map(aguardandoSinal)).toEqual([true, false, false]);
