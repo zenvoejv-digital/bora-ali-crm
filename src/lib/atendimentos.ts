@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { formatoData } from "@/lib/intl";
 
 export const CANAIS = ["whatsapp", "ligacao", "presencial", "email", "instagram", "outro"] as const;
 export type Canal = (typeof CANAIS)[number];
@@ -73,13 +74,13 @@ export async function listarAgenda(filtro: { abertos: boolean; clienteId?: numbe
 
 /** Data de hoje em São Paulo, no formato AAAA-MM-DD. */
 export function hojeSP(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  return formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
 export function diaSP(iso: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  return formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 }
 
 export function formatarDiaHora(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+  return formatoData("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 }

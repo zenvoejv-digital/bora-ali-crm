@@ -1,4 +1,5 @@
 /** Regras de aniversário (puras: rodam no servidor e no navegador). Fuso: São Paulo. */
+import { formatoData } from "@/lib/intl";
 
 export const MESES = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -7,7 +8,7 @@ export const MESES = [
 
 /** Hoje em São Paulo: ano, mês (1-12) e dia. */
 export function hojeSP(agora = new Date()) {
-  const [a, m, d] = new Intl.DateTimeFormat("en-CA", {
+  const [a, m, d] = formatoData("en-CA", {
     timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(agora).split("-").map(Number);
   return { ano: a, mes: m, dia: d };

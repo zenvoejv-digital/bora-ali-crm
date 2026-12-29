@@ -6,13 +6,14 @@ import { exigirModulo } from "@/lib/sessao";
 import { agendaPublica } from "@/lib/viagens-servidor";
 import { paraSite } from "@/lib/viagens";
 import { FormReservaLoja, type ViagemLoja } from "./form";
+import { formatoData } from "@/lib/intl";
 
 export const metadata: Metadata = { title: "Nova reserva na loja" };
 export const dynamic = "force-dynamic";
 
 export default async function NovaReservaLojaPage() {
   await exigirModulo("reservas");
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const hoje = formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const ag = await agendaPublica(hoje);
   const viagens: ViagemLoja[] = (ag?.viagens ?? []).map((v) => {
     const s = paraSite(v);

@@ -6,13 +6,14 @@ import { getPerfil } from "@/lib/sessao";
 import { classificar, DIAS_AVISO_QUITAR, type Lembrete, type Lotada, type Quitacao, type ResumoLembretes } from "@/lib/lembretes";
 import { contarOcupadas, lerLinhasVaga, dataTextoAuto } from "@/lib/viagens";
 import { prazoDeQuitar } from "@/lib/reservas";
+import { formatoData } from "@/lib/intl";
 
 type ClienteSupa = Awaited<ReturnType<typeof createClient>>;
 type LeitorReservas = Pick<ClienteSupa, "from">;
 
 /** Viagens ativas e futuras em que as reservas já ocupam todas as vagas. */
 export async function viagensLotadas(db: LeitorReservas, agora = new Date()): Promise<Lotada[]> {
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+  const hoje = formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
   const [v, r] = await Promise.all([
     db.from("viagens").select("id, destino, data_ida, data_volta, data_texto, vagas").eq("ativo", true).not("vagas", "is", null).gte("data_ida", hoje).limit(500),
     lerLinhasVaga(
@@ -44,7 +45,7 @@ export async function quitacoesProximas(db: LeitorReservas, agora = new Date()):
  */
 export const carregarLembretes = cache(async (userId: string): Promise<ResumoLembretes> => {
   const agora = new Date();
-  const fimDeHoje = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora)}T23:59:59-03:00`);
+  const fimDeHoje = new Date(`${formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora)}T23:59:59-03:00`);
   const supabase = await createClient();
   const eu = await getPerfil();
   const gestao = !!eu && eu.papel !== "vendedor";

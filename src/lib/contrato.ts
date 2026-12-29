@@ -4,6 +4,7 @@
  */
 import { CLAUSULAS, CLAUSULA_IMAGEM, DECLARACAO_FINAL } from "@/lib/contrato-texto";
 import type { ViagemAgenda } from "@/lib/viagens";
+import { formatoData } from "@/lib/intl";
 
 export const NOME_AGENCIA = "Bora Ali Excursões";
 export const CNPJ_AGENCIA = "31.895.417/0001-93";
@@ -48,12 +49,12 @@ export const brl = (v: number) => `R$ ${(Math.round(v * 100) / 100).toFixed(2).r
 export const dataSP = (y: number, m: number, d: number, h = 0, mi = 0, s = 0) =>
   new Date(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:${String(s).padStart(2, "0")}-03:00`);
 const partesSP = (d: Date) => {
-  const [y, m, dd] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d).split("-").map(Number);
+  const [y, m, dd] = formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(d).split("-").map(Number);
   return { y, m, d: dd };
 };
-export const fmtDataSP = (d: Date) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
+export const fmtDataSP = (d: Date) => formatoData("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
 export const fmtDataHoraSP = (d: Date, segundos = false) =>
-  new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", ...(segundos ? { second: "2-digit" } : {}), hourCycle: "h23" })
+  formatoData("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", ...(segundos ? { second: "2-digit" } : {}), hourCycle: "h23" })
     .format(d)
     .replace(",", " às");
 

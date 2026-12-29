@@ -37,12 +37,32 @@ function propsCobranca(r: Reserva) {
   };
 }
 
+/** A mesma reserva aparece em até 3 quadros: as mensagens (com o Pix copia e cola) são montadas uma vez só por página. */
+function montarPropsAcoes(r: Reserva) {
+  return {
+    codigo: r.codigo,
+    status: r.status,
+    decidir: r.decidir,
+    decidirTexto: r.decidirTexto,
+    enviarContrato: linkEnviarContrato(r.status, r.passageiros),
+    contratoEnviadoEm: r.contratoEnviadoEm,
+    cobrarVencida: linkCobrarVencida(r.status, r.passageiros),
+    ...propsCobranca(r),
+  };
+}
+
 export default async function ReservasPage({ searchParams }: PageProps<"/reservas">) {
   const perfil = await exigirModulo("reservas");
   const podeMudar = perfil.papel !== "vendedor";
   const params = await searchParams;
   const todas = await listarReservas();
   const viagens = agruparViagens(todas);
+  const prontos = new Map<string, ReturnType<typeof montarPropsAcoes>>();
+  const propsAcoes = (r: Reserva) => {
+    let p = prontos.get(r.codigo);
+    if (!p) prontos.set(r.codigo, (p = montarPropsAcoes(r)));
+    return p;
+  };
 
   const viagemSel = typeof params.viagem === "string" ? params.viagem : "";
   const statusSel = typeof params.status === "string" && (STATUS_RESERVA as readonly string[]).includes(params.status) ? params.status : "";
@@ -53,7 +73,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   const lista = todas.filter(
     (r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel) && (!soMenores || comAcompanhantes(r)),
   );
-  const { itens: naPagina, ...pg } = paginar(lista, params.pag, 20);
+  const { itens: naPagina, ...pg } = paginar(lista, params.pag, 12);
   const ativas = todas.filter((r) => !SEM_VAGA.includes(r.status));
   // com uma situação escolhida, os quadros de cima ficam fechados para a lista aparecer logo
   const filtrando = !!statusSel || soMenores;
@@ -68,6 +88,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
     .sort((a, b) => (a.cobranca?.em ?? "").localeCompare(b.cobranca?.em ?? ""));
   const alertas = ativas.filter((r) => r.leituraTom === "alerta");
   const aQuitar = todas.filter((r) => r.status === "Sinal pago" && r.restante > 0).sort((a, b) => (a.diasParaQuitar ?? 9999) - (b.diasParaQuitar ?? 9999));
+  const aQuitarVisiveis = params.quitar === "todas" ? aQuitar : aQuitar.slice(0, 8);
   const menoresAtivos = ativas.flatMap((r) => r.menores);
   const menoresPendentes = menoresAtivos.filter((m) => m.situacao === "pendente").length;
   const menoresAEntregar = menoresAtivos.filter((m) => m.situacao === "pronta" && !m.entregue).length;
@@ -218,7 +239,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
                   ) : null}
                   <div className="mt-1.5"><LinksComprovante r={r} pode={podeMudar} /></div>
-                  <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} />
+                  <AcoesPagamento podeMudar={podeMudar} {...propsAcoes(r)} />
                   <div className="mt-2"><BotaoResolvido codigo={r.codigo} /></div>
                 </li>
               );
@@ -254,7 +275,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                   <p className={clsx("mt-1.5 rounded-md px-2 py-1 text-xs", r.leituraTom === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>Comprovante lido: {r.comprovanteLeitura}</p>
                 ) : null}
                 <div className="mt-1.5 flex flex-wrap gap-x-3"><LinksComprovante r={r} vazio pode={podeMudar} /></div>
-                <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} />
+                <AcoesPagamento podeMudar={podeMudar} {...propsAcoes(r)} />
               </li>
             ))}
           </ul>
@@ -274,7 +295,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
           </summary>
           <p className="mb-3 text-xs text-slate-400">Reservas com o sinal pago, da que vence primeiro. Quem não quitar até a data fica com prazo vencido para você decidir.</p>
           <ul className="divide-y divide-slate-100">
-            {aQuitar.map((r) => {
+            {aQuitarVisiveis.map((r) => {
               const pz = textoPrazoQuitar(r.diasParaQuitar);
               return (
                 <li key={r.codigo} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
@@ -286,11 +307,16 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                     <span className={`text-xs font-semibold ${pz.cor}`}>{pz.texto}{r.quitarAteData ? ` · até ${formatarData(r.quitarAteData)}` : ""}</span>
                   </span>
                   <div className="flex w-full flex-wrap items-center gap-x-3"><LinksComprovante r={r} pode={podeMudar} /></div>
-                  <div className="-mt-1 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} /></div>
+                  <div className="-mt-1 w-full"><AcoesPagamento podeMudar={podeMudar} {...propsAcoes(r)} /></div>
                 </li>
               );
             })}
           </ul>
+          {aQuitarVisiveis.length < aQuitar.length ? (
+            <Link href={`${link({ viagem: viagemSel, status: statusSel }).split("#")[0]}${viagemSel || statusSel || soMenores ? "&" : "?"}quitar=todas#quitar`} className="botao-secundario mt-3">
+              Ver todas as {aQuitar.length}
+            </Link>
+          ) : null}
         </details>
       ) : null}
 
@@ -546,7 +572,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                           </a>
                         ) : null}
                       </div>
-                      <AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={podeMudar} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)} {...propsCobranca(r)} />
+                      <AcoesPagamento podeMudar={podeMudar} {...propsAcoes(r)} />
                     </td>
                     <td className="px-5 py-3 text-right">
                       {wa ? (

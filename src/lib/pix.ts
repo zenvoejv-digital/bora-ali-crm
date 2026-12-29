@@ -2,6 +2,7 @@
  * Pix copia e cola (BR Code estático) com valor, igual ao do site (assets/js/main.js pixCopiaECola).
  * Recebedor: Bora Ali Excursões (CNPJ, cai direto no Bradesco). Puro.
  */
+import { formatoNumero } from "@/lib/intl";
 export const PIX = { chave: "31895417000193", nome: "BORA ALI EXCURSOES", cidade: "SALTO" };
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]/g, "").toUpperCase();
@@ -33,5 +34,5 @@ export function pixCopiaECola(valor: number, txid: string): string {
 /** Bloco para a mensagem de WhatsApp: valor, código copia e cola e a chave. */
 export function blocoPix(valor: number, txid: string): string {
   if (!(valor > 0)) return "";
-  return `\n\n*Pix copia e cola (${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor)}):*\n${pixCopiaECola(Math.round(valor * 100) / 100, txid)}\n\n_No app do banco: Pix › Pix copia e cola. Ou use a chave ${chavePixTexto()}._`;
+  return `\n\n*Pix copia e cola (${formatoNumero("pt-BR", { style: "currency", currency: "BRL" }).format(valor)}):*\n${pixCopiaECola(Math.round(valor * 100) / 100, txid)}\n\n_No app do banco: Pix › Pix copia e cola. Ou use a chave ${chavePixTexto()}._`;
 }

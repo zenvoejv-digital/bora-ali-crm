@@ -9,6 +9,7 @@ import { exigirModulo } from "@/lib/sessao";
 import type { EstadoAcao } from "@/components/form-acao";
 import { destinoComparavel } from "@/lib/duplicados";
 import { CATEGORIAS, deViagemDaPlanilha, idSugerido, lerFaixas, slugTexto, type ViagemSite } from "@/lib/viagens";
+import { formatoData } from "@/lib/intl";
 
 async function exigirGestao() {
   const perfil = await exigirModulo("pacotes");
@@ -182,7 +183,7 @@ export async function importarDaPlanilha(_: EstadoAcao, _dados?: FormData): Prom
   } catch {
     return { ok: false, mensagem: "Não consegui ler a planilha. Tente de novo em 1 minuto." };
   }
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const hoje = formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const linhas = lista
     .map((v) => deViagemDaPlanilha(v, hoje))
     .filter((v): v is NonNullable<typeof v> => !!v)

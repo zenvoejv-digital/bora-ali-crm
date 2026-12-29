@@ -3,6 +3,7 @@
  * planilha grava (colunas da aba Reservas em `dados`). Puro: testável sem banco.
  */
 import { z } from "zod";
+import { formatoData } from "@/lib/intl";
 
 export const PRAZO_SINAL_HORAS = 24;
 export const DESCONTO_ANIVERSARIO = "10%";
@@ -86,7 +87,7 @@ export const VINC_ROTULO: Record<string, string> = {
 const moeda = (v: number) => (v || v === 0 ? `R$ ${v.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}` : "");
 
 function fmtSP(d: Date, comHora = true) {
-  const p = new Intl.DateTimeFormat("pt-BR", {
+  const p = formatoData("pt-BR", {
     timeZone: "America/Sao_Paulo",
     day: "2-digit",
     month: "2-digit",

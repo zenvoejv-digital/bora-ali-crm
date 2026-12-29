@@ -4,12 +4,13 @@ import { CircleAlert, TicketsPlane, UserPlus, Users, Bus, type LucideIcon } from
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { createClient } from "@/lib/supabase/server";
 import { exigirModulo } from "@/lib/sessao";
+import { formatoData, formatoNumero } from "@/lib/intl";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 function saudacao() {
   const h = Number(
-    new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date()),
+    formatoData("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date()),
   );
   return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 }
@@ -35,7 +36,7 @@ function Indicador({ titulo, valor, Icone, cor, nota }: { titulo: string; valor:
   );
 }
 
-const fmt = new Intl.NumberFormat("pt-BR");
+const fmt = formatoNumero("pt-BR");
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const perfil = await exigirModulo("dashboard");

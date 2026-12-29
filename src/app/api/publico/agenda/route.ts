@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { agendaPublica } from "@/lib/viagens-servidor";
 import { paraSite } from "@/lib/viagens";
+import { formatoData } from "@/lib/intl";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function OPTIONS() {
 
 /** Agenda e vagas ocupadas para o site (sem nenhum dado pessoal). Mesmo formato que a planilha entregava. */
 export async function GET() {
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const hoje = formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const r = await agendaPublica(hoje);
   if (!r) return NextResponse.json({ ok: false }, { status: 503, headers: CORS });
   return NextResponse.json(

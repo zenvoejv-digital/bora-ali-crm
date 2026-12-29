@@ -9,6 +9,7 @@ import { listarReservas, SEM_VAGA } from "@/lib/reservas";
 import { listarClientes, type Risco, COR_RISCO } from "@/lib/clientes";
 import { listarEtapas, NOME_ORIGEM } from "@/lib/funil";
 import { formatarMoeda } from "@/lib/formato";
+import { formatoData } from "@/lib/intl";
 
 export const metadata: Metadata = { title: getModulo("relatorios").titulo };
 
@@ -72,7 +73,7 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
   const conversao = fechadas ? Math.round((ganhas / fechadas) * 100) : null;
 
   const porMes = somar(vendidas, (r) => (r.recebidoEm ?? "").slice(0, 7), (r) => r.total).sort((a, b) => b.rotulo.localeCompare(a.rotulo)).slice(0, 12)
-    .map((l) => ({ ...l, rotulo: l.rotulo ? new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${l.rotulo}-15T12:00:00Z`)) : "—" }));
+    .map((l) => ({ ...l, rotulo: l.rotulo ? formatoData("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${l.rotulo}-15T12:00:00Z`)) : "—" }));
   const porDestino = somar(vendidas, (r) => r.destino, (r) => r.lugares).slice(0, 10);
   const porOrigem = somar(negociacoes, (n) => NOME_ORIGEM[n.origem] ?? n.origem, () => 1);
   const porVendedor = somar(negociacoes.filter((n) => tipoEtapa.get(n.etapa_id) === "ganho"), (n) => n.responsavel?.nome ?? "Sem responsável", () => 1);

@@ -1,4 +1,5 @@
 /** Lembretes da agenda (inclui os retornos de atendimento): o que venceu e o que é hoje. Puro. */
+import { formatoData } from "@/lib/intl";
 
 export type Lembrete = {
   id: number;
@@ -36,7 +37,7 @@ export type ResumoLembretes = {
 };
 
 const FUSO = "America/Sao_Paulo";
-export const diaNoFuso = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: FUSO }).format(d);
+export const diaNoFuso = (d: Date) => formatoData("en-CA", { timeZone: FUSO }).format(d);
 
 /**
  * Vencido: o dia já passou, ou é hoje e o horário já passou.
@@ -66,7 +67,7 @@ export function classificar(itens: Lembrete[], agora: Date): ResumoLembretes {
 /** "há 3 dias", "há 2 h", "às 14:00". */
 export function quandoRelativo(iso: string, agora: Date): string {
   const d = new Date(iso);
-  const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }).format(d);
+  const hora = formatoData("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }).format(d);
   const diaD = diaNoFuso(d);
   const diaA = diaNoFuso(agora);
   if (diaD === diaA) {

@@ -10,6 +10,7 @@ import { formatarMoeda } from "@/lib/formato";
 import { listarViagensAgenda, ocupadasPorViagem } from "@/lib/viagens-servidor";
 import { NOME_CATEGORIA_VIAGEM, paraSite, viagemPassou, type ViagemAgenda } from "@/lib/viagens";
 import { alternarAtivo, importarDaPlanilha } from "./actions";
+import { formatoData } from "@/lib/intl";
 
 export const metadata: Metadata = { title: getModulo("pacotes").titulo };
 
@@ -41,7 +42,7 @@ export default async function AgendaViagensPage({ searchParams }: PageProps<"/pa
   const gestao = perfil.papel !== "vendedor";
   const sp = await searchParams;
   const filtro = (FILTROS.find((f) => f.k === sp.f)?.k ?? "venda") as (typeof FILTROS)[number]["k"];
-  const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const hoje = formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const [todas, ocupadas] = await Promise.all([listarViagensAgenda(), ocupadasPorViagem()]);
 
   const lista = todas.filter((v) => {

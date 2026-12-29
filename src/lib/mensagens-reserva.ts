@@ -4,6 +4,7 @@ import { blocoPix } from "@/lib/pix";
 import { mesesAte, textoIdade } from "@/lib/menores";
 import { inicioViagem } from "@/lib/contrato";
 import { brl, fmtDataSP, linkContratoSite, linkPagarSite, NOME_AGENCIA, numeroBr, type LinhaReserva } from "@/lib/contrato";
+import { formatoData } from "@/lib/intl";
 
 export function telWa(tel: unknown): string {
   let t = String(tel ?? "").replace(/\D/g, "");
@@ -108,8 +109,8 @@ function prazoDoSinal(d: Record<string, unknown>): string {
   const iso = String(d._crm_prazo ?? "");
   const dt = iso ? new Date(iso) : null;
   if (dt && !isNaN(dt.getTime())) {
-    const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(dt);
-    const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(dt);
+    const dia = formatoData("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(dt);
+    const hora = formatoData("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(dt);
     return `${dia} às ${hora}`;
   }
   const t = String(d["Prazo do sinal"] ?? "").trim();
@@ -201,8 +202,8 @@ export const PRAZO_COBRANCA = "[[PRAZO]]";
 /** "20/12 às 16:10": daqui a 24 horas, no horário de Brasília. */
 export function prazo24h(agora = new Date()): string {
   const f = new Date(agora.getTime() + 24 * 3600_000);
-  const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(f);
-  const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(f);
+  const dia = formatoData("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(f);
+  const hora = formatoData("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(f);
   return `${dia} às ${hora}`;
 }
 

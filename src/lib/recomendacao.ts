@@ -5,6 +5,7 @@
  */
 import { normalizar } from "@/lib/filtro-clientes";
 import type { Risco } from "@/lib/clientes-risco";
+import { formatoNumero } from "@/lib/intl";
 
 export type ViagemAgenda = {
   id: string;
@@ -77,7 +78,7 @@ export function faixaDoRisco(r: Risco): Faixa {
   return "sem-viagens";
 }
 
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const brl = (v: number) => formatoNumero("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 
 /** Modelo padrão com variáveis entre chaves; a equipe pode editar o texto antes de enviar. */
 export function modeloPadrao(faixa: Faixa): string {

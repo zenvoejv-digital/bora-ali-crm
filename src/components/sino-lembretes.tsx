@@ -8,9 +8,10 @@ import { Bell, BellRing, Bus, CalendarClock, Wallet, X } from "lucide-react";
 import { quandoRelativo, textoQuitacao, type Lembrete, type ResumoLembretes } from "@/lib/lembretes";
 import { publicarLembretes, useLembretes } from "@/components/lembretes-store";
 import { ativarPush, desativarPush, iphoneSemApp, pushAtivoNesteAparelho, sincronizarPush, suportaPush } from "@/lib/push-cliente";
+import { formatoNumero } from "@/lib/intl";
 
-const INTERVALO = 3 * 60 * 1000; // confere a cada 3 minutos
-const INTERVALO_MIN = 60 * 1000; // trocar de página ou voltar para a aba só confere de novo depois de 1 minuto
+const INTERVALO = 5 * 60 * 1000; // confere a cada 5 minutos (cada conferida gasta processamento na Cloudflare)
+const INTERVALO_MIN = 2 * 60 * 1000; // trocar de página ou voltar para a aba só confere de novo depois de 2 minutos
 const CHAVE_AVISADOS = "bora-ali:lembretes-avisados";
 
 function lerAvisados(): Record<string, number> {
@@ -76,7 +77,7 @@ function notificarNovos(r: ResumoLembretes) {
   const quitNovas = (r.quitacoes ?? []).filter((q) => !avisados[`q${q.codigo}-${dia}`]);
   if (quitNovas.length === 1) {
     const q = quitNovas[0];
-    avisar(`💰 Restante a receber: ${textoQuitacao(q)}`, `${q.nome} · ${q.destino} · falta ${q.restante.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`, `quitar-${q.codigo}`);
+    avisar(`💰 Restante a receber: ${textoQuitacao(q)}`, `${q.nome} · ${q.destino} · falta ${formatoNumero("pt-BR", { style: "currency", currency: "BRL" }).format(q.restante)}`, `quitar-${q.codigo}`);
   } else if (quitNovas.length > 1) {
     avisar(`💰 ${quitNovas.length} restantes vencem em até 5 dias`, quitNovas.slice(0, 3).map((q) => `${q.nome.split(" ")[0]} (${q.dias <= 0 ? "hoje/vencido" : q.dias + "d"})`).join(" · "), "quitar-varios");
   }
@@ -281,7 +282,7 @@ export function SinoLembretes({ inicial }: { inicial: ResumoLembretes }) {
                         <p className="text-sm font-medium text-slate-900">{q.nome} <span className="font-normal text-slate-500">· {q.destino} {q.data}</span></p>
                         <p className="text-xs text-slate-500">
                           <span className={q.dias <= 1 ? "font-semibold text-red-700" : q.dias <= 3 ? "font-semibold text-red-600" : "font-semibold text-amber-700"}>{textoQuitacao(q)}</span>
-                          {" · falta "}{q.restante.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                          {" · falta "}{formatoNumero("pt-BR", { style: "currency", currency: "BRL" }).format(q.restante)}
                         </p>
                       </Link>
                     </li>

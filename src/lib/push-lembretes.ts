@@ -1,4 +1,5 @@
 /** Decide quem recebe qual aviso de lembrete vencido (puro, testável). */
+import { formatoData, formatoNumero } from "@/lib/intl";
 
 export type ItemVencido = { id: number; titulo: string; quando: string; responsavelId: string; cliente: string | null; responsavel: string | null };
 export type Pessoa = { userId: string; papel: "admin" | "gestor" | "vendedor" };
@@ -6,8 +7,8 @@ export type Aviso = { userId: string; chave: string; titulo: string; texto: stri
 
 /** Hora e dia em São Paulo. */
 export function agoraSP(agora: Date) {
-  const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
-  const hora = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }).format(agora));
+  const dia = formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+  const hora = Number(formatoData("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }).format(agora));
   return { dia, hora };
 }
 
@@ -78,7 +79,7 @@ export function montarAvisosQuitacao(
 ): Aviso[] {
   const { dia, hora } = agoraSP(agora);
   if (hora < 8) return [];
-  const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const brl = (v: number) => formatoNumero("pt-BR", { style: "currency", currency: "BRL" }).format(v);
   const out: Aviso[] = [];
   for (const u of pessoas.filter((p) => p.papel !== "vendedor").map((p) => p.userId)) {
     if (!comAparelho.has(u)) continue;

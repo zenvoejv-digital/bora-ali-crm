@@ -9,6 +9,7 @@ import { CAMPOS_COLO, regraColo, usaVaga, type ViagemColo } from "@/lib/viagens"
 import { ehDeColo } from "@/lib/preco-passageiro";
 import { isoDe } from "@/lib/autorizacao";
 import { descontosDaReserva, type DescontoAniversario } from "@/lib/desconto-aniversario";
+import { formatoData } from "@/lib/intl";
 
 /** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
 export type LinhaReserva = {
@@ -152,7 +153,7 @@ export function rotuloPagamento(status: string, pagamento: string, parcelas: num
   return `${status}${/pix/i.test(pagamento) || !pagamento ? " no Pix" : ""}`;
 }
 
-const diaSP = (dt: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(dt);
+const diaSP = (dt: Date) => formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(dt);
 /** Restante e dias que faltam para quitar (só para reservas com sinal pago). */
 export function prazoDeQuitar(status: string, d: Record<string, string>, totalLinha: number, hoje = new Date()) {
   const total = numeroBr(d["Total da reserva"]) || totalLinha;

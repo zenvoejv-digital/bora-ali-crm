@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { CalendarClock, CircleCheck, FileSignature, MessageCircle, Paperclip, Trash2 } from "lucide-react";
 import { PRAZO_COBRANCA, prazo24h } from "@/lib/mensagens-reserva";
 import { anexarComprovante, darNovoPrazo, marcarPerdida, mudarStatusReserva, registrarCobranca, registrarEnvioContrato } from "./actions";
+import { formatoData } from "@/lib/intl";
 
 type Props = {
   codigo: string;
@@ -30,7 +31,7 @@ type Props = {
 };
 
 function hojeISO() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  return formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
 /**
@@ -209,7 +210,7 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
 }
 
 const TRAVA_CONTRATO_MS = 2 * 60 * 60 * 1000;
-const hora = (ms: number) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+const hora = (ms: number) => formatoData("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 
 /** Manda o contrato pelo WhatsApp e trava o botão por 2 horas (se não chegar, libera para reenviar). */
 function BotaoContrato({ codigo, link, enviadoEm }: { codigo: string; link: string; enviadoEm: string }) {

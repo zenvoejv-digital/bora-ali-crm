@@ -4,6 +4,7 @@ import { dataAproximada } from "@/lib/reservas";
 import type { ViagemAgenda } from "@/lib/recomendacao";
 import { agendaPublica } from "@/lib/viagens-servidor";
 import { paraSite } from "@/lib/viagens";
+import { formatoData } from "@/lib/intl";
 
 /**
  * Agenda de viagens à venda: a mesma que o site mostra.
@@ -34,7 +35,7 @@ function limpar(lista: Bruta[], agora: Date): ViagemAgenda[] {
 
 export async function carregarAgendaViagens(agora = new Date()): Promise<{ viagens: ViagemAgenda[]; fonte: "crm" | "planilha" | "site" | "nenhuma" }> {
   try {
-    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+    const hoje = formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
     const r = await agendaPublica(hoje);
     if (r && r.viagens.length) {
       return {

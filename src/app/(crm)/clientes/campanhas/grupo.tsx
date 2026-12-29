@@ -6,6 +6,7 @@ import { Check, ChevronDown, Copy, MapPin, MessageCircle, Pencil, Send, Users } 
 import { aplicarModelo, FAIXAS, modeloPadrao, NOME_CATEGORIA, VARIAVEIS, type Faixa, type ViagemAgenda } from "@/lib/recomendacao";
 import { linkWhatsApp } from "@/lib/whatsapp";
 import { registrarEnvioWhatsApp } from "../actions";
+import { formatoNumero } from "@/lib/intl";
 
 export type ClienteCampanha = {
   id: number;
@@ -26,7 +27,7 @@ const COR_FAIXA: Record<Faixa, string> = {
   perdidos: "bg-slate-200 text-slate-700",
   "sem-viagens": "bg-slate-100 text-slate-500",
 };
-const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const brl = (v: number) => formatoNumero("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 
 export function GrupoCampanha({ viagem, clientes, faixaFiltro }: { viagem: ViagemAgenda; clientes: ClienteCampanha[]; faixaFiltro: Faixa | null }) {
   const [aberto, setAberto] = useState(true);

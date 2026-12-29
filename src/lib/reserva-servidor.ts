@@ -9,6 +9,7 @@ import { novoStatusDaLinha, type StatusReserva } from "@/lib/reserva-site";
 import { inicioViagem, lerDataBr, numeroBr, prazoQuitacao, quitarAte, type LinhaReserva } from "@/lib/contrato";
 import { conferirValor, valoresDoTexto, pagouNoCartao, partePeloValor, sinalJaPago, situacaoSemComprovante, dadosSemComprovante, NOME_PARTE, type Parte } from "@/lib/comprovante";
 import { paraSite, type ViagemAgenda } from "@/lib/viagens";
+import { formatoData } from "@/lib/intl";
 
 export type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 export type LinhaComId = LinhaReserva & { id: number };
@@ -270,7 +271,7 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   await guardarArquivo(admin, caminho, bytes, tipo);
   const lista = (Array.isArray(c.dados._crm_comprovantes) ? c.dados._crm_comprovantes : []) as ComprovanteGuardado[];
   const item: ComprovanteGuardado = { caminho, tipo, em: agora.toISOString(), por, leitura: conf.texto, valor: conf.valor, parte };
-  const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(agora);
+  const quando = formatoData("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(agora);
   const onde = origem === "site" ? "enviado no site" : "anexado no CRM";
 
   if (!parte) {
@@ -311,7 +312,7 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   return { ok: true as const, status, caminho, parte, leitura: conf.texto };
 }
 
-const amanhaSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + 86_400_000));
+const amanhaSP = () => formatoData("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + 86_400_000));
 
 /**
  * Comprovante colocado errado: sai da reserva e o arquivo é apagado (fica anotado quem apagou). Com "voltar",

@@ -8,6 +8,7 @@ import { cpfValido, formatarCpf } from "@/lib/cpf";
 import type { FaixaCrianca } from "@/lib/viagens";
 import { idadeHoje, precoPassageiro, soValorTotal } from "@/lib/preco-passageiro";
 import { buscarCadastroLoja, criarReservaLoja } from "../actions";
+import { formatoNumero } from "@/lib/intl";
 
 export type ViagemLoja = {
   id: string; destino: string; data: string; dia: string; valor: number; dataIda?: string;
@@ -18,7 +19,7 @@ export type ViagemLoja = {
 type Acomp = { nome: string; cpf: string; rg: string; nasc: string; valor: string; editado: boolean };
 const vazioAcomp = (): Acomp => ({ nome: "", cpf: "", rg: "", nasc: "", valor: "", editado: false });
 
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const brl = (n: number) => formatoNumero("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 const numero = (s: string) => Number(String(s).replace(/\./g, "").replace(",", ".")) || 0;
 const dataBr = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "");
 function tel(v: string) {

@@ -3,6 +3,7 @@
  * Tudo aqui é independente do banco, para ser testado isoladamente.
  */
 import { z } from "zod";
+import { formatoData } from "@/lib/intl";
 
 export const LIMITE_CORPO_BYTES = 20 * 1024;
 
@@ -21,7 +22,7 @@ function dataValida(s: string) {
 
 /** Hoje no fuso de São Paulo, AAAA-MM-DD. */
 export function hojeSP(agora = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(agora);
+  return formatoData("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(agora);
 }
 
 export const orcamentoSchema = z.object({
