@@ -4,7 +4,7 @@ import { STATUS_SEM_VAGA } from "@/lib/viagens";
 import type { LinhaReserva } from "@/lib/contrato";
 import { numeroBr } from "@/lib/contrato";
 import { formatarCpf, soDigitos } from "@/lib/cpf";
-import { idadeNaViagem, isentaAteDa, type ViagemPreco } from "@/lib/preco-passageiro";
+import { ehDeColo, type ViagemPreco } from "@/lib/preco-passageiro";
 
 /** Idade hoje pela data "dd/mm/aaaa" (mais confiável que a coluna Idade, que às vezes vem errada). */
 function idadePeloNascimento(br: string): number | null {
@@ -45,8 +45,7 @@ export function listaDeEmbarque(linhas: LinhaReserva[], viagem?: ViagemPreco): P
     for (const l of ls) {
       const d = l.dados as Record<string, unknown>;
       const a = aut.get(l.ordem);
-      const idadeViagem = viagem ? idadeNaViagem(isoDe(d.Nascimento), viagem) : null;
-      const colo = d._crm_colo === true || (!!viagem && idadeViagem != null && idadeViagem >= 0 && idadeViagem <= isentaAteDa(viagem) && !(numeroBr(d["Valor do passageiro"]) > 0));
+      const colo = d._crm_colo === true || (!!viagem && ehDeColo(viagem, isoDe(d.Nascimento), numeroBr(d["Valor do passageiro"])));
       out.push({
         codigo: l.codigo, status: l.status ?? "", nome: String(d.Nome ?? l.nome ?? ""), rg: String(d.RG ?? ""), cpf: String(d.CPF ?? ""),
         nascimento: String(d.Nascimento ?? ""), idade: a ? a.idade : idadePeloNascimento(String(d.Nascimento ?? "")) ?? (d.Idade && Number(d.Idade) < 130 ? Number(d.Idade) : null), telefone: String(d.Telefone ?? ""),

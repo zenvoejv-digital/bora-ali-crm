@@ -28,7 +28,7 @@ export async function registrarReserva(admin: Admin, d: ReservaSite, bruto: stri
   try {
     const [{ data: vg }, oc] = await Promise.all([
       admin.from("viagens").select("vagas, data_ida, valor").eq("id", d.viagem.id).maybeSingle(),
-      lerLinhasVaga((campos) => admin.from("reservas").select(campos).eq("viagem_id", d.viagem.id)),
+      lerLinhasVaga((campos) => admin.from("reservas").select(campos).eq("viagem_id", d.viagem.id), (campos) => admin.from("viagens").select(campos).eq("id", d.viagem.id)),
     ]);
     if (Number(vg?.valor) > 0) valorViagem = Number(vg?.valor);
     const ja = contarOcupadas(oc)[d.viagem.id] ?? 0;
@@ -59,7 +59,7 @@ export async function registrarReserva(admin: Admin, d: ReservaSite, bruto: stri
   try {
     const [{ data: v }, ocup] = await Promise.all([
       admin.from("viagens").select("vagas").eq("id", d.viagem.id).maybeSingle(),
-      lerLinhasVaga((campos) => admin.from("reservas").select(campos).eq("viagem_id", d.viagem.id)),
+      lerLinhasVaga((campos) => admin.from("reservas").select(campos).eq("viagem_id", d.viagem.id), (campos) => admin.from("viagens").select(campos).eq("id", d.viagem.id)),
     ]);
     const usadas = contarOcupadas(ocup)[d.viagem.id] ?? 0;
     if (v?.vagas != null && usadas > v.vagas) {

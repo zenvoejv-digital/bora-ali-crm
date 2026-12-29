@@ -61,7 +61,9 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
   const forma = soPix ? "Pix" : f.forma;
   const total = Math.round((valorC + valores.reduce((s, x) => s + x, 0)) * 100) / 100;
   const pax = 1 + acomps.length;
-  const faltaVaga = v && v.restam != null && pax > v.restam;
+  // criança de colo (isenta e sem valor) não usa vaga
+  const deColo = precos.filter((p, i) => p?.isento && !(valores[i] > 0)).length;
+  const faltaVaga = v && v.restam != null && pax - deColo > v.restam;
 
   async function buscar(doc: string, nasc: string, onde: "c" | number) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(nasc) || doc.replace(/[^0-9A-Za-z]/g, "").length < 5) return;
@@ -96,7 +98,7 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
     if (!f.embarque) faltam.push("embarque");
     acomps.forEach((a, i) => { if (!a.nome.trim() || !a.nasc) faltam.push(`acompanhante ${i + 1} (nome e nascimento)`); });
     if (faltam.length) return setErro(`Falta preencher: ${faltam.join(", ")}.`);
-    if (faltaVaga) return setErro(`Não há vagas para ${pax} passageiros nesta viagem (restam ${v!.restam}).`);
+    if (faltaVaga) return setErro(`Não há vagas para ${pax - deColo} passageiros nesta viagem (restam ${v!.restam}).`);
     const sinal = Math.round((total / 2) * 100) / 100;
     const payload = {
       viagem: { id: v!.id, destino: v!.destino, data: v!.data, dia: v!.dia, valor: v!.valor },
@@ -230,7 +232,7 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
           {v ? (
             <>
               <p className="text-sm text-slate-700"><b>{v.destino}</b> · {v.data}</p>
-              {v.restam != null ? <p className={`text-xs font-semibold ${faltaVaga ? "text-red-700" : "text-slate-500"}`}>{v.restam} vaga{v.restam === 1 ? "" : "s"} · {pax} passageiro{pax === 1 ? "" : "s"} nesta reserva</p> : null}
+              {v.restam != null ? <p className={`text-xs font-semibold ${faltaVaga ? "text-red-700" : "text-slate-500"}`}>{v.restam} vaga{v.restam === 1 ? "" : "s"} · {pax} passageiro{pax === 1 ? "" : "s"} nesta reserva{deColo ? ` (${deColo} de colo, não usa vaga)` : ""}</p> : null}
               <ul className="space-y-1 text-sm">
                 <li className="flex justify-between gap-2"><span className="truncate">{f.nome || "Contratante"}</span><span>{valorC ? brl(valorC) : "isento"}</span></li>
                 {acomps.map((a, i) => <li key={i} className="flex justify-between gap-2"><span className="truncate">{a.nome || `Acompanhante ${i + 1}`}</span><span>{valores[i] ? brl(valores[i]) : "isento"}</span></li>)}

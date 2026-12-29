@@ -15,7 +15,10 @@ export async function viagensLotadas(db: LeitorReservas, agora = new Date()): Pr
   const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
   const [v, r] = await Promise.all([
     db.from("viagens").select("id, destino, data_ida, data_volta, data_texto, vagas").eq("ativo", true).not("vagas", "is", null).gte("data_ida", hoje).limit(500),
-    lerLinhasVaga((campos) => db.from("reservas").select(campos).not("viagem_id", "is", null).limit(20000)),
+    lerLinhasVaga(
+      (campos) => db.from("reservas").select(campos).not("viagem_id", "is", null).limit(20000),
+      (campos) => db.from("viagens").select(campos).limit(2000),
+    ),
   ]);
   const ocup = contarOcupadas(r);
   return ((v.data ?? []) as { id: string; destino: string; data_ida: string; data_volta: string | null; data_texto: string | null; vagas: number }[])

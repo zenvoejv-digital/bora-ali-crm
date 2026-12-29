@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { contarOcupadas, lerLinhasVaga, type ViagemAgenda } from "@/lib/viagens";
+import { contarColo, contarOcupadas, lerLinhasVaga, type ViagemAgenda } from "@/lib/viagens";
 
 const CAMPOS =
   "id, data_ida, data_volta, data_texto, dia, destino, categoria, valor, obs, selo, mes, cena, vagas, ativo, local, embarques, criancas_isenta_ate, criancas_faixas, criancas_aviso, fotos, descricao, inclusos, nao_inclusos, grupo_minimo, horario_saida, horario_retorno, curiosidades";
@@ -24,22 +24,26 @@ export async function buscarViagemAgenda(id: string): Promise<ViagemAgenda | nul
 /** Lugares ocupados por viagem, a partir das reservas no banco. */
 export async function ocupadasPorViagem(cliente?: ReturnType<typeof createAdminClient>): Promise<Record<string, number>> {
   const db = cliente ?? (await createClient());
-  if (!db) return {};
-  const linhas = await lerLinhasVaga((campos) => db.from("reservas").select(campos).not("viagem_id", "is", null).limit(20000));
-  return contarOcupadas(linhas);
+  return db ? contarOcupadas(await linhasDeVaga(db)) : {};
 }
+
+const linhasDeVaga = (db: Pick<Awaited<ReturnType<typeof createClient>>, "from">) =>
+  lerLinhasVaga(
+    (campos) => db.from("reservas").select(campos).not("viagem_id", "is", null).limit(20000),
+    (campos) => db.from("viagens").select(campos).limit(2000),
+  );
 
 /** Para o site (sem login): só viagens ativas e futuras, com a chave secreta no servidor. */
 export async function agendaPublica(hoje: string) {
   const admin = createAdminClient();
   if (!admin) return null;
-  const [v, ocupadas] = await Promise.all([
+  const [v, linhas] = await Promise.all([
     admin.from("viagens").select(CAMPOS).eq("ativo", true).gte("data_ida", addDias(hoje, -7)).order("data_ida").limit(500),
-    ocupadasPorViagem(admin),
+    linhasDeVaga(admin),
   ]);
   if (v.error) return null;
   const viagens = ((v.data ?? []) as unknown as ViagemAgenda[]).filter((x) => (x.data_volta ?? x.data_ida) >= hoje);
-  return { viagens, ocupadas };
+  return { viagens, ocupadas: contarOcupadas(linhas), colo: contarColo(linhas) };
 }
 
 function addDias(iso: string, n: number) {

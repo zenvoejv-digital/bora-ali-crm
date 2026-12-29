@@ -20,7 +20,7 @@ export async function GET() {
   const r = await agendaPublica(hoje);
   if (!r) return NextResponse.json({ ok: false }, { status: 503, headers: CORS });
   return NextResponse.json(
-    { ok: true, fonte: "crm", viagens: r.viagens.map(paraSite), ocupadas: r.ocupadas },
+    { ok: true, fonte: "crm", viagens: r.viagens.map(paraSite), ocupadas: r.ocupadas, colo: r.colo },
     // 60 s no cache da Cloudflare/navegador: aguenta picos de visitas e mudanças aparecem em até 1 minuto
     { headers: { ...CORS, "Cache-Control": "public, max-age=30, s-maxage=60" } },
   );

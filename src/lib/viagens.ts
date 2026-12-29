@@ -1,5 +1,6 @@
 /** Agenda de viagens (puro: roda no servidor e no navegador). Mesmo formato que o site usava da planilha. */
 import { normalizarEmbarques } from "@/lib/embarques";
+import { ehDeColo } from "@/lib/preco-passageiro";
 
 export const CATEGORIAS = ["fds", "praia", "parques", "natureza", "passeios"] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
@@ -257,8 +258,11 @@ export function deViagemDaPlanilha(v: ViagemSite & { criancas?: { isentaAte: num
 
 /** Lugares ocupados por viagem (cancelada e prazo vencido não ocupam). */
 export const STATUS_SEM_VAGA = ["Cancelada", "Prazo vencido"];
-/** Campos que dizem se a linha usa vaga (criança de colo incluída pelo gestor não usa, a não ser que tenha assento). */
-export const CAMPOS_VAGA = "viagem_id, status, colo:dados->_crm_colo, assento:dados->>_crm_assento" as const;
+/** Campos que dizem se a linha usa vaga (criança de colo não usa, a não ser que tenha assento). */
+export const CAMPOS_VAGA = "viagem_id, status, nascimento, valor_passageiro, colo:dados->_crm_colo, assento:dados->>_crm_assento" as const;
+/** Campos da viagem que dizem até que idade a criança vai no colo. */
+export const CAMPOS_COLO = "id, data_ida, valor, criancas_isenta_ate, criancas_faixas" as const;
+type ViagemColo = Pick<ViagemAgenda, "id" | "data_ida" | "valor" | "criancas_isenta_ate" | "criancas_faixas">;
 export type LinhaVaga = { status: string | null; colo?: unknown; assento?: unknown };
 export function usaVaga(l: LinhaVaga): boolean {
   if (STATUS_SEM_VAGA.includes(l.status ?? "")) return false;
@@ -275,9 +279,26 @@ export function contarOcupadas(linhas: (LinhaVaga & { viagem_id: string | null }
 }
 
 type RespostaVaga = PromiseLike<{ data: unknown; error: unknown }>;
-/** Lê as linhas para contar vagas. Se a leitura com os campos de colo falhar, conta todo mundo: nunca vende lugar a mais. */
-export async function lerLinhasVaga(ler: (campos: string) => RespostaVaga): Promise<(LinhaVaga & { viagem_id: string | null; codigo: string })[]> {
-  let r = await ler(`codigo, ${CAMPOS_VAGA}`);
-  if (r.error) r = await ler("codigo, viagem_id, status");
-  return (r.data ?? []) as (LinhaVaga & { viagem_id: string | null; codigo: string })[];
+type LinhaLida = LinhaVaga & { viagem_id: string | null; codigo: string };
+/**
+ * Lê as linhas para contar vagas, já marcando a criança de colo (a incluída pelo gestor e a que veio do site: idade isenta e R$ 0).
+ * Se alguma leitura falhar, conta todo mundo: nunca vende lugar a mais.
+ */
+export async function lerLinhasVaga(ler: (campos: string) => RespostaVaga, lerViagens: (campos: string) => RespostaVaga): Promise<LinhaLida[]> {
+  const [r, v] = await Promise.all([ler(`codigo, ${CAMPOS_VAGA}`), lerViagens(CAMPOS_COLO)]);
+  if (r.error) return ((await ler("codigo, viagem_id, status")).data ?? []) as LinhaLida[];
+  const viagens = new Map(((v.data ?? []) as ViagemColo[]).map((x) => [x.id, x]));
+  return ((r.data ?? []) as (LinhaLida & { nascimento?: string | null; valor_passageiro?: number | string | null })[]).map((l) => {
+    const vg = viagens.get(l.viagem_id ?? "");
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(l.nascimento ?? "");
+    if (l.colo === true || !vg || !m || l.valor_passageiro == null) return l;
+    const regra = { valor: Number(vg.valor), data: "", dataIda: vg.data_ida, criancas: { isentaAte: vg.criancas_isenta_ate, faixas: vg.criancas_faixas ?? [] } };
+    return { ...l, colo: ehDeColo(regra, `${m[3]}-${m[2]}-${m[1]}`, Number(l.valor_passageiro)) };
+  });
+}
+/** Crianças de colo por viagem que ficaram fora da conta (a planilha conta todo mundo: o site desconta estas). */
+export function contarColo(linhas: (LinhaVaga & { viagem_id: string | null })[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const l of linhas) if (l.viagem_id && !STATUS_SEM_VAGA.includes(l.status ?? "") && !usaVaga(l)) out[l.viagem_id] = (out[l.viagem_id] ?? 0) + 1;
+  return out;
 }

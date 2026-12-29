@@ -4,7 +4,7 @@ vi.mock("next/server", () => ({ after: () => {} }));
 vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: () => ({ env: {} }) }));
 import { listaDeEmbarque, ocupaBanco } from "@/lib/embarque";
 import { adicionarPassageiro, tirarPassageiro } from "@/lib/passageiros-reserva";
-import { contarOcupadas, lerLinhasVaga } from "@/lib/viagens";
+import { contarColo, contarOcupadas, lerLinhasVaga } from "@/lib/viagens";
 
 type R = Record<string, unknown> & { id: number; dados: Record<string, unknown> };
 function banco(vagas: number, status = "Sinal pago") {
@@ -65,8 +65,18 @@ describe("incluir passageiro na reserva", () => {
     expect((await tirarPassageiro(admin, "BA-TESTE", 1, "G")).ok).toBe(false);
     expect(reservas).toHaveLength(1);
   });
+  it("bebê que veio do site não usa vaga; pagante, cortesia de adulto e cancelada seguem a regra", async () => {
+    const l = (nascimento: string, valor_passageiro: number | null, mais = {}) => ({ codigo: "a", viagem_id: "v", status: "Pago", nascimento, valor_passageiro, ...mais });
+    const linhas = [l("10/05/1985", 250), l("12/08/2026", 0), l("10/05/1985", 0), l("12/08/2026", 100), l("01/01/2020", 0), l("12/08/2026", null), l("12/08/2026", 0, { assento: "9" }), l("12/08/2026", 0, { status: "Cancelada" })];
+    const viagens = [{ id: "v", data_ida: "2027-01-02", valor: 250, criancas_isenta_ate: 4, criancas_faixas: [] }];
+    const r = await lerLinhasVaga(async () => ({ data: linhas, error: null }), async () => ({ data: viagens, error: null }));
+    expect(contarOcupadas(r)).toEqual({ v: 6 });
+    expect(contarColo(r)).toEqual({ v: 1 });
+    const semViagem = await lerLinhasVaga(async () => ({ data: linhas, error: null }), async () => ({ data: null, error: "x" }));
+    expect(contarOcupadas(semViagem)).toEqual({ v: 7 });
+  });
   it("se a consulta nova falhar, conta todo mundo", async () => {
-    const l = await lerLinhasVaga(async (campos) => (campos.includes("colo") ? { data: null, error: "x" } : { data: [{ codigo: "a", viagem_id: "v", status: "Pago" }], error: null }));
+    const l = await lerLinhasVaga(async (campos) => (campos.includes("colo") ? { data: null, error: "x" } : { data: [{ codigo: "a", viagem_id: "v", status: "Pago" }], error: null }), async () => ({ data: [], error: null }));
     expect(contarOcupadas(l)).toEqual({ v: 1 });
   });
 });

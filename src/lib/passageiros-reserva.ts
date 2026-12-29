@@ -5,7 +5,7 @@ import { brl, numeroBr } from "@/lib/contrato";
 import { formatarCpf, soDigitos } from "@/lib/cpf";
 import { editarValores } from "@/lib/editar-reserva";
 import { idadeNaViagem, isentaAteDa } from "@/lib/preco-passageiro";
-import { cabeNaViagem, linhasDaReserva, lugares, viagemDa, type LinhaComId } from "@/lib/reserva-servidor";
+import { cabeNaViagem, linhasDaReserva, viagemDa, type LinhaComId } from "@/lib/reserva-servidor";
 import { textoAniversario } from "@/lib/reserva-site";
 import { calcularValores, lerValorDigitado } from "@/lib/valores-reserva";
 import { paraSite, STATUS_SEM_VAGA } from "@/lib/viagens";
@@ -51,7 +51,7 @@ export async function adicionarPassageiro(admin: Admin, codigo: string, n: NovoP
     const v = lerValorDigitado(n.valor);
     if (v === null) return erro("Confira o valor (ex.: 230,00).");
     valor = v;
-    if (!(await cabeNaViagem(admin, c.viagem_id, codigo, lugares(linhas.filter((l) => l.status !== "Cancelada")) + 1))) return erro("A viagem está lotada: não há vaga para mais um acompanhante.");
+    if (!(await cabeNaViagem(admin, c.viagem_id, codigo, 1))) return erro("A viagem está lotada: não há vaga para mais um acompanhante.");
   }
 
   const d = c.dados;

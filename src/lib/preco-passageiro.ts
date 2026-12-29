@@ -43,6 +43,12 @@ export function isentaAteDa(v: ViagemPreco): number {
   return cri.isentaAte != null ? cri.isentaAte : (cri.faixas ?? []).length ? -1 : ISENTA_ATE_PADRAO;
 }
 
+/** Criança de colo: não paga e está na idade isenta da viagem (cortesia de adulto, R$ 0, continua usando vaga). */
+export function ehDeColo(v: ViagemPreco, nascIso: string, valor: number): boolean {
+  const idade = idadeNaViagem(nascIso, v);
+  return !(valor > 0) && idade != null && idade >= 0 && idade <= isentaAteDa(v);
+}
+
 export type Preco = { valor: number; rotulo: string; isento?: boolean; niver?: boolean };
 
 export function precoPassageiro(v: ViagemPreco, nascIso: string): Preco {
