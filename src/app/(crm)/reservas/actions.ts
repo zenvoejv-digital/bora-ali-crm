@@ -154,7 +154,7 @@ export async function marcarPerdida(codigo: string): Promise<{ ok: boolean; mens
   return r;
 }
 
-/** Gestor mandou o contrato pelo WhatsApp: guarda a hora (o botão fica travado por 2 horas, para não mandar duas vezes). */
+/** Gestor mandou o contrato pelo WhatsApp: guarda a hora (o botão fica desativado por 24 horas, para não mandar duas vezes). */
 export async function registrarEnvioContrato(codigo: string): Promise<{ ok: boolean; em?: string }> {
   await exigirModulo("reservas");
   if (!CODIGO.test(codigo)) return { ok: false };

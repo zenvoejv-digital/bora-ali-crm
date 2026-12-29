@@ -1,8 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { CalendarClock, CircleCheck, FileSignature, MessageCircle, Paperclip, Trash2 } from "lucide-react";
 import { PRAZO_COBRANCA, prazo24h } from "@/lib/mensagens-reserva";
+import { BotaoContrato } from "./cobranca";
+import { chaveCobranca, chaveContrato, marcarEnvio, useTrava } from "@/components/trava-envio";
+import { diaHora } from "@/lib/trava-envio";
 import { anexarComprovante, darNovoPrazo, marcarPerdida, mudarStatusReserva, registrarCobranca, registrarEnvioContrato } from "./actions";
 import { formatoData } from "@/lib/intl";
 
@@ -17,6 +20,8 @@ type Props = {
   enviarContrato?: string;
   /** quando o contrato foi mandado pela última vez (ISO) */
   contratoEnviadoEm?: string;
+  /** última cobrança que ainda vale (ISO): os botões de cobrar ficam desativados por 24 horas */
+  cobradoEm?: string;
   /** WhatsApp cobrando a reserva vencida (valor + link do site para mandar o comprovante) */
   cobrarVencida?: string;
   /** WhatsApp cobrando o restante (sinal pago) ou o valor inteiro (sem sinal), com o Pix copia e cola */
@@ -38,8 +43,11 @@ function hojeISO() {
  * Anexar o comprovante, marcar como pago, dar novo prazo ou excluir como perdida, direto da lista.
  * O envio do comprovante pelo site continua igual.
  */
-export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "", cobrarVencida = "", cobrarRestante = "", cobrarTotal = "", cobrarSinal = "", rotuloSinal = "", pagoNaLoja, rotuloRestante = "", rotuloTotal = "" }: Props) {
+export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidirTexto = "", enviarContrato = "", contratoEnviadoEm = "", cobradoEm = "", cobrarVencida = "", cobrarRestante = "", cobrarTotal = "", cobrarSinal = "", rotuloSinal = "", pagoNaLoja, rotuloRestante = "", rotuloTotal = "" }: Props) {
   const [estado, enviar, enviando] = useActionState(anexarComprovante, null);
+  const chaveCob = chaveCobranca(codigo, status);
+  const cobranca = useTrava(chaveCob, cobradoEm);
+  const cobrar = (tipo: "restante" | "total" | "sinal" | "vencida") => { marcarEnvio(chaveCob); void registrarCobranca(codigo, tipo); };
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [salvando, iniciar] = useTransition();
   const [abrirPrazo, setAbrirPrazo] = useState(false);
@@ -121,21 +129,26 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
             <CircleCheck className="size-3.5" aria-hidden /> Quitou: Pago
           </button>
         ) : null}
-        {cobrarVencida ? (
+        {cobranca.ate ? (
+          <button type="button" disabled title="Para não cobrar a mesma pessoa duas vezes, os botões de cobrar voltam 24 horas depois." className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600">
+            <MessageCircle className="size-3.5" aria-hidden /> Cobrado {diaHora(cobranca.em)} · libera {diaHora(cobranca.ate)}
+          </button>
+        ) : null}
+        {cobrarVencida && !cobranca.ate ? (
           <a
             href={cobrarVencida}
             target="_blank"
             rel="noopener noreferrer"
             // o prazo de 24 horas conta a partir do clique
-            onClick={(e) => { e.currentTarget.href = cobrarVencida.replace(encodeURIComponent(PRAZO_COBRANCA), encodeURIComponent(prazo24h())); void registrarCobranca(codigo, "vencida"); }}
+            onClick={(e) => { e.currentTarget.href = cobrarVencida.replace(encodeURIComponent(PRAZO_COBRANCA), encodeURIComponent(prazo24h())); cobrar("vencida"); }}
             title="Abre o WhatsApp com a cobrança: valor, prazo de 24 horas e o link de pagamento do site"
             className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
           >
             <MessageCircle className="size-3.5" aria-hidden /> Cobrar no WhatsApp
           </a>
         ) : null}
-        {cobrarRestante ? (
-          <a href={cobrarRestante} target="_blank" rel="noopener noreferrer" onClick={() => void registrarCobranca(codigo, "restante")} title="Abre o WhatsApp com o valor do restante, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+        {cobrarRestante && !cobranca.ate ? (
+          <a href={cobrarRestante} target="_blank" rel="noopener noreferrer" onClick={() => cobrar("restante")} title="Abre o WhatsApp com o valor do restante, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
             <MessageCircle className="size-3.5" aria-hidden /> Cobrar restante{rotuloRestante ? ` · ${rotuloRestante}` : ""}
           </a>
         ) : null}
@@ -144,7 +157,7 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
             href={pagoNaLoja.sinal}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => { void mudarStatusReserva(codigo, "Sinal pago").then(() => registrarEnvioContrato(codigo)); }}
+            onClick={() => { marcarEnvio(chaveContrato(codigo)); void mudarStatusReserva(codigo, "Sinal pago").then(() => registrarEnvioContrato(codigo)); }}
             title="Marca o sinal como pago e abre o WhatsApp do cliente com a confirmação e o contrato para assinar"
             className="inline-flex items-center gap-1 rounded-lg bg-primaria px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
           >
@@ -156,20 +169,20 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
             href={pagoNaLoja.total}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => { void mudarStatusReserva(codigo, "Pago").then(() => registrarEnvioContrato(codigo)); }}
+            onClick={() => { marcarEnvio(chaveContrato(codigo)); void mudarStatusReserva(codigo, "Pago").then(() => registrarEnvioContrato(codigo)); }}
             title="Marca a reserva como paga e abre o WhatsApp do cliente com a confirmação e o contrato para assinar"
             className="inline-flex items-center gap-1 rounded-lg bg-primaria px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
           >
             <FileSignature className="size-3.5" aria-hidden /> Pago tudo na loja · enviar contrato
           </a>
         ) : null}
-        {cobrarSinal ? (
-          <a href={cobrarSinal} target="_blank" rel="noopener noreferrer" onClick={() => void registrarCobranca(codigo, "sinal")} title="Abre o WhatsApp com o resumo da reserva, o Pix copia e cola do sinal e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+        {cobrarSinal && !cobranca.ate ? (
+          <a href={cobrarSinal} target="_blank" rel="noopener noreferrer" onClick={() => cobrar("sinal")} title="Abre o WhatsApp com o resumo da reserva, o Pix copia e cola do sinal e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
             <MessageCircle className="size-3.5" aria-hidden /> Cobrar sinal{rotuloSinal ? ` · ${rotuloSinal}` : ""}
           </a>
         ) : null}
-        {cobrarTotal ? (
-          <a href={cobrarTotal} target="_blank" rel="noopener noreferrer" onClick={() => void registrarCobranca(codigo, "total")} title="Abre o WhatsApp com o valor inteiro, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
+        {cobrarTotal && !cobranca.ate ? (
+          <a href={cobrarTotal} target="_blank" rel="noopener noreferrer" onClick={() => cobrar("total")} title="Abre o WhatsApp com o valor inteiro, o Pix copia e cola e o link para mandar o comprovante" className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
             <MessageCircle className="size-3.5" aria-hidden /> Cobrar valor inteiro{rotuloTotal ? ` · ${rotuloTotal}` : ""}
           </a>
         ) : null}
@@ -206,43 +219,5 @@ export function AcoesPagamento({ codigo, status, podeMudar, decidir = "", decidi
       {estado ? <p role="status" className={`text-[11px] ${estado.ok ? "text-emerald-700" : "text-red-700"}`}>{estado.mensagem}</p> : null}
       {msg ? <p role="status" className={`text-[11px] ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.t}</p> : null}
     </div>
-  );
-}
-
-const TRAVA_CONTRATO_MS = 2 * 60 * 60 * 1000;
-const hora = (ms: number) => formatoData("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
-
-/** Manda o contrato pelo WhatsApp e trava o botão por 2 horas (se não chegar, libera para reenviar). */
-function BotaoContrato({ codigo, link, enviadoEm }: { codigo: string; link: string; enviadoEm: string }) {
-  const [em, setEm] = useState(() => Date.parse(enviadoEm) || 0);
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => {
-    if (!em) return;
-    const t = setInterval(() => setAgora(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, [em]);
-  const libera = em + TRAVA_CONTRATO_MS;
-  if (em && agora < libera) {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-500" title={`Se o contrato não chegou, o botão volta às ${hora(libera)} para mandar de novo.`}>
-        <FileSignature className="size-3.5" aria-hidden /> Contrato enviado às {hora(em)} · reenviar às {hora(libera)}
-      </span>
-    );
-  }
-  return (
-    <a
-      href={link}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={() => {
-        const t = Date.now();
-        setEm(t);
-        setAgora(t);
-        void registrarEnvioContrato(codigo);
-      }}
-      className="inline-flex items-center gap-1 rounded-lg bg-primaria px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
-    >
-      <FileSignature className="size-3.5" aria-hidden /> {em ? "Reenviar contrato" : "Enviar contrato"}
-    </a>
   );
 }

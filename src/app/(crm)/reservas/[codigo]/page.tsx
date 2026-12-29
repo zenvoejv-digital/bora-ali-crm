@@ -11,7 +11,8 @@ import { chaveDaReserva, linhasDaReserva, viagemDa, type ComprovanteGuardado } f
 import { brl, fmtDataHoraSP, fmtDataSP, lerDataBr, linkContratoSite, numeroBr, quitarAte } from "@/lib/contrato";
 import { autorizacoesDaReserva } from "@/lib/autorizacao";
 import { destinatario, linksPagoNaLoja, linkCobrarVencida, linkWa, mensagemAutorizacao, mensagemCobrarRestante, mensagemCobrarSinal, mensagemCobrarTotal, mensagemConfirmacao, telWa } from "@/lib/mensagens-reserva";
-import { BotaoCobrar } from "../cobranca";
+import { BotaoCobrar, BotaoContrato } from "../cobranca";
+import { cobradoEm } from "@/lib/trava-envio";
 import { AvisoAniversario, SeloAniversario } from "@/components/selo-aniversario";
 import { descontosDaReserva } from "@/lib/desconto-aniversario";
 import { ExcluirComprovante } from "../excluir-comprovante";
@@ -72,6 +73,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
   const total = numeroBr(d["Total da reserva"]) || numeroBr(c.total_reserva);
   const sinal = numeroBr(d["Sinal (50%)"]);
   const quitar = quitarAte(d);
+  const cobrado = cobradoEm(d, status);
   const prazoSinal = String(d._crm_prazo ?? "") ? new Date(String(d._crm_prazo)) : lerDataBr(d["Prazo do sinal"]);
   const comprovantes = (Array.isArray(d._crm_comprovantes) ? d._crm_comprovantes : []) as ComprovanteGuardado[];
   const comprovanteDaPlanilha = linkDrive(String(d._comprovante_url ?? ""));
@@ -129,29 +131,32 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                 podeMudar={gestao}
                 decidir={d._crm_decidir === "gestor" ? "gestor" : ""}
                 decidirTexto={String(d._crm_decidir_texto ?? "")}
+                cobradoEm={cobrado}
                 cobrarVencida={linkCobrarVencida(status, linhas)}
                 pagoNaLoja={d._crm_origem === "loja" ? linksPagoNaLoja(status, linhas) : undefined}
               />
             ) : null}
             {String(d["Observações"] ?? "") ? <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{String(d["Observações"])}</p> : null}
             <div className="mt-4 flex flex-wrap gap-2">
-              {conf?.tel ? (
+              {conf?.tel && !contratoEm ? (
+                <BotaoContrato codigo={codigo} link={linkWa(conf.tel, conf.texto)} enviadoEm={String(d._crm_contrato_enviado_em ?? "")} rotulo="Mandar confirmação + contrato" grande />
+              ) : conf?.tel ? (
                 <a href={linkWa(conf.tel, conf.texto)} target="_blank" rel="noopener noreferrer" className="botao-primario">
-                  <MessageCircle className="size-4" aria-hidden /> Mandar confirmação{contratoEm ? "" : " + contrato"}
+                  <MessageCircle className="size-4" aria-hidden /> Mandar confirmação
                 </a>
               ) : null}
               {status === "Sinal pago" && tel ? (
-                <BotaoCobrar codigo={codigo} tipo="restante" href={linkWa(tel, mensagemCobrarRestante(c, quitar, k, linhas))} className="botao-secundario">
+                <BotaoCobrar codigo={codigo} status={status} cobradoEm={cobrado} tipo="restante" href={linkWa(tel, mensagemCobrarRestante(c, quitar, k, linhas))} className="botao-secundario">
                   Cobrar restante
                 </BotaoCobrar>
               ) : null}
               {["Aguardando sinal", "Prazo vencido"].includes(status) && tel && !/^Valor total/.test(String(d["Pagar agora"] ?? "")) ? (
-                <BotaoCobrar codigo={codigo} tipo="sinal" href={linkWa(tel, mensagemCobrarSinal(c, k, linhas))} className="botao-secundario">
+                <BotaoCobrar codigo={codigo} status={status} cobradoEm={cobrado} tipo="sinal" href={linkWa(tel, mensagemCobrarSinal(c, k, linhas))} className="botao-secundario">
                   Cobrar sinal
                 </BotaoCobrar>
               ) : null}
               {["Aguardando sinal", "Prazo vencido"].includes(status) && tel ? (
-                <BotaoCobrar codigo={codigo} tipo="total" href={linkWa(tel, mensagemCobrarTotal(c, k, linhas))} className="botao-secundario">
+                <BotaoCobrar codigo={codigo} status={status} cobradoEm={cobrado} tipo="total" href={linkWa(tel, mensagemCobrarTotal(c, k, linhas))} className="botao-secundario">
                   Cobrar valor inteiro
                 </BotaoCobrar>
               ) : null}

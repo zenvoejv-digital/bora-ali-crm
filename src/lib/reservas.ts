@@ -6,6 +6,7 @@ import { brl, numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
 import { ehParte, leituraAtual, pagouNoCartao, situacaoSemComprovante, TITULO_PARTE } from "@/lib/comprovante";
 import { oQueFazerAtual } from "@/lib/o-que-fazer";
 import { CAMPOS_COLO, regraColo, usaVaga, type ViagemColo } from "@/lib/viagens";
+import { cobradoEm } from "@/lib/trava-envio";
 import { ehDeColo } from "@/lib/preco-passageiro";
 import { isoDe } from "@/lib/autorizacao";
 import { descontosDaReserva, type DescontoAniversario } from "@/lib/desconto-aniversario";
@@ -68,8 +69,10 @@ export type Reserva = {
   /** comprovante cujo valor não bateu com o sinal, o restante nem o total: "gestor" decide */
   decidir: "" | "lendo" | "gestor";
   decidirTexto: string;
-  /** quando o gestor mandou o contrato pelo WhatsApp (o botão fica travado por 2 horas) */
+  /** quando o gestor mandou o contrato pelo WhatsApp (o botão fica desativado por 24 horas) */
   contratoEnviadoEm: string;
+  /** última cobrança que ainda vale (os botões de cobrar ficam desativados por 24 horas) */
+  cobradoEm: string;
   /** última cobrança mandada pelo botão; "aResolver": ainda na mesma situação de quando foi cobrada */
   cobranca: { em: string; tipo: "restante" | "total" | "sinal" | "vencida"; status: string; por: string } | null;
   aResolver: boolean;
@@ -252,6 +255,7 @@ export function agruparReservas(linhas: LinhaReserva[], viagens: Record<string, 
       decidir: c.status !== "Pago" && texto(d, "_crm_decidir") === "gestor" ? "gestor" : "",
       decidirTexto: texto(d, "_crm_decidir_texto"),
       contratoEnviadoEm: texto(d, "_crm_contrato_enviado_em"),
+      cobradoEm: cobradoEm(d, c.status ?? ""),
       comprovanteCrmUrl: doCrm.length ? `/documento/comprovante?c=${encodeURIComponent(codigo)}` : "",
       comprovantesLista: doCrm.map((x) => ({
         caminho: x.caminho,

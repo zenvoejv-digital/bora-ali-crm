@@ -202,7 +202,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     <div className="w-full"><EditarValores codigo={r.codigo} passageiros={r.passageiros.filter((p) => p.status !== "Cancelada").map((p) => ({ ordem: p.ordem, nome: p.dados.Nome || p.nome || "", valor: numeroBr(p.dados["Valor do passageiro"]) }))} /></div>
                   ) : null}
                   {["Prazo vencido", "Aguardando sinal", "Sinal pago"].includes(r.status) || linkEnviarContrato(r.status, r.passageiros) ? (
-                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)}  pagoNaLoja={r.naLoja ? linksPagoNaLoja(r.status, r.passageiros) : undefined} /></div>
+                    <div className="-mt-2 w-full"><AcoesPagamento codigo={r.codigo} status={r.status} podeMudar={gestao} decidir={r.decidir} decidirTexto={r.decidirTexto} enviarContrato={linkEnviarContrato(r.status, r.passageiros)} contratoEnviadoEm={r.contratoEnviadoEm} cobradoEm={r.cobradoEm} cobrarVencida={linkCobrarVencida(r.status, r.passageiros)}  pagoNaLoja={r.naLoja ? linksPagoNaLoja(r.status, r.passageiros) : undefined} /></div>
                   ) : null}
                   {(() => {
                     const cob = linksCobranca(r.status, r.contratante, r.quitarAteData ? new Date(r.quitarAteData) : null, String(r.contratante.dados?._crm_k ?? ""), r.passageiros);
@@ -210,17 +210,17 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
                     return (
                       <div className="flex w-full flex-wrap items-center gap-2 pt-1">
                         {cob.restante ? (
-                          <BotaoCobrar codigo={r.codigo} tipo="restante" href={cob.restante}>
+                          <BotaoCobrar codigo={r.codigo} status={r.status} cobradoEm={r.cobradoEm} tipo="restante" href={cob.restante}>
                             Cobrar restante · {formatarMoeda(r.restante)}{r.quitarAteData ? ` até ${formatarData(r.quitarAteData)}` : ""}
                           </BotaoCobrar>
                         ) : null}
                         {cob.sinal ? (
-                          <BotaoCobrar codigo={r.codigo} tipo="sinal" href={cob.sinal}>
+                          <BotaoCobrar codigo={r.codigo} status={r.status} cobradoEm={r.cobradoEm} tipo="sinal" href={cob.sinal}>
                             Cobrar sinal · {formatarMoeda(r.total / 2)}
                           </BotaoCobrar>
                         ) : null}
                         {cob.total ? (
-                          <BotaoCobrar codigo={r.codigo} tipo="total" href={cob.total}>
+                          <BotaoCobrar codigo={r.codigo} status={r.status} cobradoEm={r.cobradoEm} tipo="total" href={cob.total}>
                             Cobrar valor inteiro · {formatarMoeda(r.total)}
                           </BotaoCobrar>
                         ) : null}

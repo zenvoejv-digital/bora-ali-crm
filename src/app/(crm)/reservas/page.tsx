@@ -46,6 +46,7 @@ function montarPropsAcoes(r: Reserva) {
     decidirTexto: r.decidirTexto,
     enviarContrato: linkEnviarContrato(r.status, r.passageiros),
     contratoEnviadoEm: r.contratoEnviadoEm,
+    cobradoEm: r.cobradoEm,
     cobrarVencida: linkCobrarVencida(r.status, r.passageiros),
     ...propsCobranca(r),
   };
@@ -495,7 +496,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         </div>
       ) : (
       <div className="cartao overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>

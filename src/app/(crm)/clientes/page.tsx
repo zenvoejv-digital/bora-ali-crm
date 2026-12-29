@@ -147,7 +147,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
       ) : null}
 
       <div className="cartao overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>

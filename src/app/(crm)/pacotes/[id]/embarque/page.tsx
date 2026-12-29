@@ -39,7 +39,7 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
         <Link href={`/pacotes/${encodeURIComponent(id)}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-primaria">
           <ArrowLeft className="size-4" aria-hidden /> {v.destino}
         </Link>
-        <Link href={`/pacotes/${encodeURIComponent(id)}/grupos`} className="botao-secundario">Grupos do WhatsApp</Link>
+        <Link href={`/pacotes/${encodeURIComponent(id)}/grupos`} className="botao-secundario">Grupo do WhatsApp</Link>
       </div>
       <style>{"@media print{@page{size:A4 portrait;margin:8mm}}"}</style>
       <div className="print:hidden"><AvisoPassageirosRepetidos grupos={repetidos} /></div>

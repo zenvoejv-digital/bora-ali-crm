@@ -11,7 +11,7 @@ import { listaDeEmbarque } from "@/lib/embarque";
 import type { LinhaReserva } from "@/lib/contrato";
 import { GruposWhatsApp } from "./grupos";
 
-export const metadata: Metadata = { title: "Grupos do WhatsApp" };
+export const metadata: Metadata = { title: "Grupo do WhatsApp" };
 
 export default async function GruposPage({ params }: PageProps<"/pacotes/[id]/grupos">) {
   await exigirModulo("reservas");
@@ -29,7 +29,7 @@ export default async function GruposPage({ params }: PageProps<"/pacotes/[id]/gr
         <ArrowLeft className="size-4" aria-hidden /> {v.destino}
       </Link>
       <CabecalhoPagina
-        titulo="Grupos do WhatsApp"
+        titulo="Grupo do WhatsApp"
         descricao={`${v.destino} · ${v.data_texto?.trim() || dataTextoAuto(v.data_ida, v.data_volta)}`}
         acoes={<Link href={`/pacotes/${encodeURIComponent(id)}/embarque`} className="botao-secundario">Lista de embarque</Link>}
       />
@@ -38,7 +38,7 @@ export default async function GruposPage({ params }: PageProps<"/pacotes/[id]/gr
         destino={v.destino}
         dataIda={v.data_ida}
         passageiros={listaDeEmbarque((data ?? []) as LinhaReserva[]).map((p) => ({
-          codigo: p.codigo, contratante: p.contratante, nome: p.nome, telefone: p.telefone, embarque: p.embarque, embarqueGrupo: p.embarqueGrupo, status: p.status,
+          codigo: p.codigo, contratante: p.contratante, nome: p.nome, telefone: p.telefone, status: p.status,
         }))}
       />
     </>
