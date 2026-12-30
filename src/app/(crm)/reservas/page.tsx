@@ -4,6 +4,8 @@ import Link from "@/components/link";
 import clsx from "clsx";
 import { Baby, Bus, Store, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Search, Users } from "lucide-react";
 import { bateBusca } from "@/lib/busca";
+import { ParcelaRecebida } from "./parcela-recebida";
+import { hojeSP } from "@/lib/pagamentos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
@@ -111,6 +113,9 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
     .sort((a, b) => (a.cobranca?.em ?? "").localeCompare(b.cobranca?.em ?? ""));
   const alertas = ativas.filter((r) => r.leituraTom === "alerta");
   const aQuitar = todas.filter((r) => r.status === "Sinal pago" && r.restante > 0).sort((a, b) => (a.diasParaQuitar ?? 9999) - (b.diasParaQuitar ?? 9999));
+  const hoje = hojeSP();
+  const aReceber = todas.filter((r) => r.pagamentos?.proxima && r.status !== "Cancelada").sort((a, b) => a.pagamentos!.proxima!.vence.localeCompare(b.pagamentos!.proxima!.vence));
+  const atrasadas = aReceber.reduce((t, r) => t + r.pagamentos!.atrasadas, 0);
   const aQuitarVisiveis = params.quitar === "todas" ? aQuitar : aQuitar.slice(0, 8);
   const menoresAtivos = ativas.flatMap((r) => r.menores);
   const menoresPendentes = menoresAtivos.filter((m) => m.situacao === "pendente").length;
@@ -364,6 +369,34 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         </details>
       ) : null}
 
+      {aReceber.length ? (
+        <details id="parcelas" open={!filtrando} className="cartao group mb-6 scroll-mt-36 border-l-4 border-l-violet-500 p-5" aria-labelledby="t-parcelas">
+          <summary id="t-parcelas" className="mb-1 flex cursor-pointer list-none flex-wrap items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-600">
+            <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden /> Parcelas do cartão a receber
+            <span className="font-normal normal-case text-slate-400">· {aReceber.length} · {formatarMoeda(aReceber.reduce((t, r) => t + r.pagamentos!.aEntrar, 0))} vai entrar</span>
+            {atrasadas ? <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold normal-case text-red-800">{atrasadas} em atraso</span> : null}
+          </summary>
+          <p className="mb-3 text-xs text-slate-400">A próxima parcela de cada reserva, da que vence primeiro. Quando cair na conta, toque em &quot;Recebi&quot;.</p>
+          <ul className="divide-y divide-slate-100">
+            {aReceber.slice(0, params.parcelas === "todas" ? undefined : 10).map((r) => {
+              const p = r.pagamentos!.proxima!;
+              const atrasada = p.vence < hoje;
+              return (
+                <li key={r.codigo} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <Link href={`/reservas/${r.codigo}`} className="font-medium text-slate-900 hover:text-primaria hover:underline">{r.contratante.nome} <span className="font-normal text-slate-500">· {r.destino} {r.dataViagem}</span></Link>
+                    <p className="text-xs text-slate-600">{p.n}ª de {p.de} · <b>{formatarMoeda(p.valor)}</b> · <span className={atrasada ? "font-semibold text-red-700" : ""}>{atrasada ? "atrasada, era" : "prevista"} {formatarData(p.vence)}</span></p>
+                    <p className="text-xs text-slate-400">Entrou {formatarMoeda(r.pagamentos!.entrou)} de {formatarMoeda(r.total)}</p>
+                  </div>
+                  {podeMudar ? <ParcelaRecebida key={`${p.pagamento}-${p.n}`} codigo={r.codigo} pagamento={p.pagamento} n={p.n} recebida={false} /> : null}
+                </li>
+              );
+            })}
+          </ul>
+          {aReceber.length > 10 && params.parcelas !== "todas" ? <Link href="/reservas?parcelas=todas#parcelas" className="botao-secundario mt-3">Ver todas as {aReceber.length}</Link> : null}
+        </details>
+      ) : null}
+
       <details id="viagens" open className="group mb-6 scroll-mt-36">
       <summary className="mb-3 flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-500">
         <ChevronRight className="size-4 transition group-open:rotate-90" aria-hidden /> Próximas viagens <span className="font-normal normal-case text-slate-400">· toque numa viagem para ver só as reservas dela</span>
@@ -595,8 +628,13 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                       <p className="text-slate-800">{formatarMoeda(r.total)}</p>
                       <SeloAniversario descontos={r.aniversariantes} className="my-0.5" />
                       <p className="text-xs text-slate-500">
-                        {[c.pagamento, r.status === "Aguardando sinal" || SEM_VAGA.includes(r.status) || r.status === "Sinal pago" ? null : /Valor total/.test(r.pagarAgora) ? "vai pagar tudo" : r.quitarAte].filter(Boolean).join(" · ")}
+                        {[c.pagamento, r.status === "Aguardando sinal" || SEM_VAGA.includes(r.status) || r.status === "Sinal pago" ? null : /Valor total/.test(r.pagarAgora) ? (r.pagamentos ? null : "vai pagar tudo") : r.quitarAte].filter(Boolean).join(" · ")}
                       </p>
+                      {r.pagamentos ? (
+                        <p className={clsx("mt-0.5 text-xs font-semibold", r.pagamentos.atrasadas ? "text-red-700" : r.pagamentos.aEntrar ? "text-sky-700" : "text-emerald-700")}>
+                          Entrou {formatarMoeda(r.pagamentos.entrou)}{r.pagamentos.aEntrar ? ` · vai entrar ${formatarMoeda(r.pagamentos.aEntrar)}` : ""}{r.pagamentos.parcelas ? ` (${r.pagamentos.recebidas} de ${r.pagamentos.parcelas} parcelas)` : ""}{r.pagamentos.atrasadas ? ` · ${r.pagamentos.atrasadas} em atraso` : ""}
+                        </p>
+                      ) : null}
                       {r.status === "Sinal pago" && r.restante > 0 ? (() => {
                         const pz = textoPrazoQuitar(r.diasParaQuitar);
                         return <p className={`mt-0.5 text-xs font-semibold ${pz.cor}`}>Falta {formatarMoeda(r.restante)} · {pz.texto}{r.quitarAteData ? ` (até ${formatarData(r.quitarAteData)})` : ""}</p>;

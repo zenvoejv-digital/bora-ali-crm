@@ -1,3 +1,4 @@
+import { restanteAPagar } from "@/lib/pagamentos";
 import { CODIGO_OK, json, opcoes } from "@/lib/api/cors";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lerDataBr, numeroBr, quitarAte } from "@/lib/contrato";
@@ -30,7 +31,7 @@ export async function GET(req: Request) {
     ...base,
     destino: d.Destino ?? "", data: d.Data ?? "", nome: String(d.Nome ?? "").trim().split(/\s+/)[0] ?? "",
     pax: ativos.length || 1, forma: [d.Pagamento, Number(String(d.Parcelas ?? "").replace(/\D/g, "")) > 1 ? `${String(d.Parcelas).replace(/\D/g, "")}x` : ""].filter(Boolean).join(" "),
-    total, sinal, restante: Math.round((total - sinal) * 100) / 100,
+    total, sinal, restante: restanteAPagar(d, total, sinal),
     quitar: /^Valor total/.test(String(d["Pagar agora"] ?? "")),
     quitarAte: quitarAte(d)?.toISOString() ?? "",
     comprovanteSinal: lista.some((x) => x.parte !== "restante"), comprovanteRestante: lista.some((x) => x.parte === "restante"),

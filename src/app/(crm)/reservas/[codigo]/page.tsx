@@ -17,6 +17,8 @@ import { AvisoAniversario, SeloAniversario } from "@/components/selo-aniversario
 import { descontosDaReserva } from "@/lib/desconto-aniversario";
 import { ExcluirComprovante } from "../excluir-comprovante";
 import { EditarValores } from "../editar-valores";
+import { Pagamentos } from "./pagamentos";
+import { lerPagamentos, restanteAPagar } from "@/lib/pagamentos";
 import { EditarPassageiro } from "./editar-passageiro";
 import { mesesAte, textoIdade } from "@/lib/menores";
 import { StatusReservaSelect } from "../status-reserva";
@@ -76,6 +78,9 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
   const cobrado = cobradoEm(d, status);
   const prazoSinal = String(d._crm_prazo ?? "") ? new Date(String(d._crm_prazo)) : lerDataBr(d["Prazo do sinal"]);
   const comprovantes = (Array.isArray(d._crm_comprovantes) ? d._crm_comprovantes : []) as ComprovanteGuardado[];
+  const pagamentos = lerPagamentos(d);
+  const registrados = new Set(pagamentos.map((p) => p.comprovante));
+  const falta = restanteAPagar(d, total, sinal);
   const comprovanteDaPlanilha = linkDrive(String(d._comprovante_url ?? ""));
   const contratoEm = String(d._crm_contrato_em ?? "") ? new Date(String(d._crm_contrato_em)) : lerDataBr(d["Contrato assinado em"]);
   const linkCt = k ? linkContratoSite(codigo, k) : "";
@@ -114,7 +119,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
               <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-5">
                 <div><dt className="text-xs text-slate-500">Total</dt><dd className="font-semibold">{brl(total)}</dd></div>
                 <div><dt className="text-xs text-slate-500">Sinal</dt><dd className="font-semibold">{brl(sinal)}</dd></div>
-                {status === "Sinal pago" ? <div><dt className="text-xs text-slate-500">Falta pagar</dt><dd className="font-semibold text-amber-700">{brl(total - sinal)}</dd></div> : null}
+                {status === "Sinal pago" ? <div><dt className="text-xs text-slate-500">Falta pagar</dt><dd className="font-semibold text-amber-700">{brl(falta)}</dd></div> : null}
                 <div><dt className="text-xs text-slate-500">Pagamento</dt><dd>{String(d.Pagamento ?? "—")}{Number(String(d.Parcelas ?? "").replace(/\D/g, "")) > 1 ? ` em ${String(d.Parcelas).replace(/\D/g, "")}x` : ""}{String(d["Pagar agora"] ?? "").startsWith("Valor total") ? " · quitar já" : ""}</dd></div>
                 <div>
                   <dt className="text-xs text-slate-500">{status === "Aguardando sinal" ? "Prazo do sinal" : "Quitar até"}</dt>
@@ -145,7 +150,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                   <MessageCircle className="size-4" aria-hidden /> Mandar confirmação
                 </a>
               ) : null}
-              {status === "Sinal pago" && tel ? (
+              {status === "Sinal pago" && tel && falta > 0 ? (
                 <BotaoCobrar codigo={codigo} status={status} cobradoEm={cobrado} tipo="restante" href={linkWa(tel, mensagemCobrarRestante(c, quitar, k, linhas))} className="botao-secundario">
                   Cobrar restante
                 </BotaoCobrar>
@@ -162,6 +167,14 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
               ) : null}
             </div>
           </section>
+
+          {status !== "Cancelada" || pagamentos.length ? (
+            <Pagamentos
+              codigo={codigo} status={status} total={total} lista={pagamentos} pode={gestao}
+              formaDaReserva={String(d.Pagamento ?? "")} parcelasDaReserva={Number(String(d.Parcelas ?? "").replace(/\D/g, "")) || 1}
+              comprovantes={comprovantes.filter((x) => Number(x.valor) > 0).map((x) => ({ caminho: x.caminho, valor: Number(x.valor), em: x.em }))}
+            />
+          ) : null}
 
           <section className="cartao p-5" aria-label="Passageiros e dados cadastrados">
             <h2 className="mb-1 text-sm font-semibold text-slate-900">Passageiros e dados cadastrados</h2>
@@ -269,7 +282,8 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                                 Abrir comprovante <ExternalLink className="size-3" aria-hidden />
                               </a>
                               <p className="text-xs text-slate-500">{fmtDataHoraSP(new Date(x.em))} · {x.por}</p>
-                              <p className={`text-xs ${x.leitura.startsWith("✓") ? "text-emerald-700" : x.leitura.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{x.leitura}</p>
+                              {registrados.has(x.caminho) ? <p className="text-xs font-medium text-emerald-700">✓ Registrado em Pagamentos{x.valor ? ` · valor lido ${brl(Number(x.valor))}` : ""}</p> :
+                              <p className={`text-xs ${x.leitura.startsWith("✓") ? "text-emerald-700" : x.leitura.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{x.leitura}</p>}
                               {gestao ? <div className="mt-1.5"><ExcluirComprovante codigo={codigo} caminho={x.caminho} status={status} voltarPara={situacaoSemComprovante(comprovantes, x.caminho, status)} /></div> : null}
                             </li>
                           ))}

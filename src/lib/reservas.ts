@@ -11,6 +11,7 @@ import { ehDeColo } from "@/lib/preco-passageiro";
 import { isoDe } from "@/lib/autorizacao";
 import { descontosDaReserva, type DescontoAniversario } from "@/lib/desconto-aniversario";
 import { formatoData } from "@/lib/intl";
+import { lerPagamentos, restanteAPagar, resumoPagamentos, type ResumoPagamentos } from "@/lib/pagamentos";
 
 /** Uma linha por passageiro, como vem da planilha do site (copiada a cada 10 min). */
 export type LinhaReserva = {
@@ -55,6 +56,8 @@ export type Reserva = {
   parcelas: number;
   /** "Pago", "Sinal pago", "Parcelado 6x"… (como o cliente pagou, para a lista) */
   rotuloPagamento: string;
+  /** o que entrou e as parcelas a receber, quando o gestor registrou os pagamentos */
+  pagamentos: ResumoPagamentos | null;
   /** quanto falta pagar (sinal pago) e o prazo para quitar */
   restante: number;
   quitarAteData: string | null;
@@ -164,7 +167,7 @@ export function prazoDeQuitar(status: string, d: Record<string, string>, totalLi
   if (status !== "Sinal pago") return { restante: 0, quitarAteData: null, diasParaQuitar: null };
   const lim = quitarAteDe(d);
   const dias = lim ? Math.round((Date.parse(`${diaSP(lim)}T12:00:00Z`) - Date.parse(`${diaSP(hoje)}T12:00:00Z`)) / 86400000) : null;
-  return { restante: Math.round((total - sinal) * 100) / 100, quitarAteData: lim ? lim.toISOString() : null, diasParaQuitar: dias };
+  return { restante: restanteAPagar(d, total, sinal), quitarAteData: lim ? lim.toISOString() : null, diasParaQuitar: dias };
 }
 
 /** Texto e cor do prazo para quitar. */
@@ -263,6 +266,7 @@ export function agruparReservas(linhas: LinhaReserva[], viagens: Record<string, 
         voltarPara: situacaoSemComprovante(doCrm, x.caminho, c.status ?? ""),
       })),
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
+      pagamentos: (() => { const p = lerPagamentos(d); return p.length ? resumoPagamentos(p, numeroBr(d["Total da reserva"]) || Number(c.total_reserva ?? 0)) : null; })(),
       menores: menoresDaReserva(g),
       aniversariantes: descontosDaReserva(g, Number(viagens[c.viagem_id ?? ""]?.valor ?? 0)),
       ...contarLugares(g, viagens[c.viagem_id ?? ""]),
