@@ -23,6 +23,10 @@ describe("lista em Excel para a companhia de ônibus", () => {
     expect(t).toContain("Ana &amp; José &lt;Teste&gt;");
     if (process.env.SALVAR_XLSX) writeFileSync(process.env.SALVAR_XLSX, b);
   });
+  it("monitor sai identificado no nome", () => {
+    const [a] = abasCompanhia("Ilhabela", "02/01", [{ onibus: null, linhas: [p({ nome: "Bia", monitor: true }), p({ nome: "Leo" })] }], false);
+    expect(a.linhas.map((l) => l[2])).toEqual(["Bia (MONITOR)", "Leo"]);
+  });
   it("nome do arquivo sem acento nem barra", () => {
     expect(nomeArquivoCompanhia("Boracéia", "02/01", 0)).toBe("Lista onibus Boraceia 02-01.xlsx");
     expect(nomeArquivoCompanhia("Ilhabela", "02/01", 2)).toBe("Lista onibus Ilhabela 02-01 onibus 2.xlsx");

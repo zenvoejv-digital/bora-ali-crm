@@ -12,12 +12,13 @@ import { MapaBancos } from "./mapa-bancos";
 import { EditarOnibus } from "./editar-onibus";
 import { definirOnibus, mudarDeOnibus } from "./onibus-actions";
 import { chavePax, LUGARES_ONIBUS, onibusDeCada, type Lugares, type Onibus } from "@/lib/onibus";
-import { salvarCampoLista, type CampoLista } from "./actions";
+import { Monitores } from "./monitores";
+import { marcarMonitor, salvarCampoLista, type CampoLista } from "./actions";
 
 export type LinhaLista = {
   codigo: string; ordem: number; contratante: boolean; nomeContratante: string; embarqueGrupo: string;
   nome: string; rg: string; cpf: string; nascimento: string; telefone: string; embarque: string;
-  assento: string; colo: boolean; adicionado: boolean; status: string; menor: string;
+  assento: string; colo: boolean; monitor: boolean; adicionado: boolean; status: string; menor: string;
 };
 
 type Ordem = "embarque" | "assento" | "nome";
@@ -88,6 +89,24 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
 
   /** O contratante leva a reserva inteira; o acompanhante muda sozinho. */
   const mudarOnibus = (l: LinhaLista, o: Onibus) => mover(l.contratante ? dados.filter((d) => d.codigo === l.codigo) : [l], o);
+
+  /** O monitor vai sozinho, mesmo sendo o contratante. Se o assento dele já tiver dono no outro ônibus, fica sem assento para escolher outro. */
+  function mudarMonitor(l: LinhaLista, o: Onibus) {
+    if (l.assento && dados.some((d) => d !== l && d.assento === l.assento && onde.get(chavePax(d)) === o)) salvar(l, "assento", "");
+    mover([l], o);
+  }
+
+  function marcar(l: LinhaLista, monitor: boolean) {
+    const trocar = (m: boolean) => setDados((ds) => ds.map((d) => (d.codigo === l.codigo && d.ordem === l.ordem ? { ...d, monitor: m } : d)));
+    setErro("");
+    trocar(monitor);
+    iniciarOnibus(async () => {
+      const r = await marcarMonitor(viagemId, l.codigo, l.ordem, monitor).catch(() => ({ ok: false, mensagem: "Sem conexão. Tente de novo." }));
+      if (r.ok) return;
+      trocar(!monitor);
+      setErro(`${l.nome}: ${r.mensagem ?? "não foi possível salvar."}`);
+    });
+  }
 
   function salvar(l: LinhaLista, campo: CampoLista, digitado: string) {
     const valor = arrumarCampoLista(campo, digitado);
@@ -193,6 +212,8 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
 
       {gestao && dados.length ? <AdicionarPassageiro viagemId={viagemId} viagem={viagem} linhas={dados} /> : null}
 
+      {dados.length ? <Monitores passageiros={dados} dois={dois} gestao={gestao} onde={onde} ocupado={mexendo} marcar={marcar} mudar={mudarMonitor} /> : null}
+
       {dois ? (
         <div className="mb-4 space-y-3 print:hidden">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Qual ônibus mostrar">
@@ -281,6 +302,7 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
                   </div>
                   <div className="px-1 text-[10px] text-slate-500">
                     {l.contratante ? `contratante${grupo.length > 1 ? ` · grupo de ${grupoConta}${grupo.length > grupoConta ? ` + ${grupo.length - grupoConta} de colo` : ""}` : ""}` : `com ${l.nomeContratante.split(/\s+/)[0] ?? ""}`}
+                    {l.monitor ? <b className="ml-1 rounded border border-violet-700 px-1 text-violet-800">MONITOR</b> : null}
                     {!conta ? <b className="ml-1 rounded border border-sky-700 px-1 text-sky-800">CRIANÇA DE COLO</b> : null}
                     {l.menor ? <b className="ml-1 text-orange-700">· {l.menor}</b> : null}
                     <span className="ml-1">· {l.codigo}</span>

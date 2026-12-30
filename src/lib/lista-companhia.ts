@@ -2,7 +2,7 @@
 import { ocupaBanco } from "@/lib/embarque";
 import type { AbaPlanilha } from "@/lib/xlsx";
 
-export type PaxCompanhia = { nome: string; rg: string; cpf: string; nascimento: string; telefone: string; embarque: string; embarqueGrupo: string; assento: string; colo: boolean };
+export type PaxCompanhia = { nome: string; rg: string; cpf: string; nascimento: string; telefone: string; embarque: string; embarqueGrupo: string; assento: string; colo: boolean; monitor?: boolean };
 export type GrupoCompanhia = { onibus: 1 | 2 | null; linhas: PaxCompanhia[] };
 
 export function abasCompanhia(destino: string, data: string, grupos: GrupoCompanhia[], dois: boolean): AbaPlanilha[] {
@@ -20,7 +20,7 @@ export function abasCompanhia(destino: string, data: string, grupos: GrupoCompan
         { titulo: "RG", largura: 18, obrigatoria: true }, { titulo: "CPF", largura: 18, obrigatoria: true }, { titulo: "Nascimento", largura: 14, obrigatoria: true },
         { titulo: "Telefone", largura: 19 }, { titulo: "Embarque", largura: 34 },
       ],
-      linhas: g.linhas.map((p) => [ocupaBanco(p) ? ++n : "Colo", p.assento, p.nome, p.rg.trim(), p.cpf, p.nascimento, p.telefone, p.embarque || p.embarqueGrupo]),
+      linhas: g.linhas.map((p) => [ocupaBanco(p) ? ++n : "Colo", p.assento, p.monitor ? `${p.nome} (MONITOR)` : p.nome, p.rg.trim(), p.cpf, p.nascimento, p.telefone, p.embarque || p.embarqueGrupo]),
     };
   });
 }

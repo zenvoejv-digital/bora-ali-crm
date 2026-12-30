@@ -67,7 +67,7 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
           linhas={pax.map((p) => ({
             codigo: p.codigo, ordem: p.ordem, contratante: p.contratante, nomeContratante: p.nomeContratante, embarqueGrupo: p.embarqueGrupo,
             nome: p.nome, rg: p.rg, cpf: p.cpf, nascimento: p.nascimento, telefone: p.telefone, embarque: p.embarque,
-            assento: p.assento, colo: p.colo, adicionado: p.adicionado, status: p.status, menor: p.autorizacao ? AUT[p.autorizacao] : "",
+            assento: p.assento, colo: p.colo, monitor: p.monitor, adicionado: p.adicionado, status: p.status, menor: p.autorizacao ? AUT[p.autorizacao] : "",
           }))}
         />
       </div>

@@ -56,7 +56,7 @@ export function EditarOnibus({ passageiros, onde, ocupado, mover, mudar }: Props
                     return (
                       <li key={chavePax(p)} className="flex items-center justify-between gap-3 py-1.5">
                         <span className={`min-w-0 break-words text-sm ${p.contratante ? "font-medium text-slate-900" : "pl-4 text-slate-700"}`}>
-                          {p.nome}
+                          {p.nome}{p.monitor ? <b className="ml-1 rounded border border-violet-700 px-1 text-[10px] text-violet-800">MONITOR</b> : null}
                           {leva ? <span className="block text-[11px] font-normal text-slate-500">leva a reserva inteira</span> : null}
                           {p.embarque && p.embarque !== p.embarqueGrupo ? <span className="block text-[11px] font-normal text-orange-700">embarca em {p.embarque}</span> : null}
                           {ocupaBanco(p) ? null : <span className="block text-[11px] font-normal text-sky-800">criança de colo</span>}
