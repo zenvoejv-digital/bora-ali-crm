@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { diagnosticoCpf } from "@/lib/cpf";
 import { arrumarCampoLista, ocupaBanco, resumoBancos } from "@/lib/embarque";
 import { BotaoImprimir } from "./imprimir";
+import { BotaoExcel } from "./excel";
 import type { ViagemPreco } from "@/lib/preco-passageiro";
 import { AdicionarPassageiro, TirarPassageiro } from "./adicionar";
 import { MapaBancos } from "./mapa-bancos";
@@ -15,7 +16,7 @@ import { salvarCampoLista, type CampoLista } from "./actions";
 
 export type LinhaLista = {
   codigo: string; ordem: number; contratante: boolean; nomeContratante: string; embarqueGrupo: string;
-  nome: string; cpf: string; nascimento: string; telefone: string; embarque: string;
+  nome: string; rg: string; cpf: string; nascimento: string; telefone: string; embarque: string;
   assento: string; colo: boolean; adicionado: boolean; status: string; menor: string;
 };
 
@@ -158,6 +159,8 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
   };
 
   const colunas = dois ? 9 : 8;
+  const naTela = partes.filter((p) => (dois ? (p.onibus ? ver === 0 || ver === p.onibus : p.linhas.length > 0 && ver === 0) : true));
+  const salvandoAlgo = mexendo || Object.values(estado).includes("salvando");
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-3 print:hidden">
@@ -181,7 +184,10 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
         {mexendo ? <span role="status" className="text-xs text-slate-500">Salvando…</span> : null}
         <span className="text-xs text-slate-500">Clique numa célula para editar (assento, nome, CPF, nascimento, telefone, embarque). Salva sozinho ao sair do campo; nome, CPF e telefone também corrigem a reserva. Criança de colo fica marcada na lista, mas não entra na contagem: deixe o assento vazio ou escreva COLO.</span>
         {erro ? <span role="alert" className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">{erro}</span> : null}
-        <BotaoImprimir salvando={mexendo || Object.values(estado).includes("salvando")} />
+        <div className="ml-auto flex flex-wrap gap-2">
+          {dados.length ? <BotaoExcel salvando={salvandoAlgo} destino={destino} data={viagem.data} grupos={naTela} dois={dois} ver={ver} /> : null}
+          <BotaoImprimir salvando={salvandoAlgo} />
+        </div>
         {repetidos.length ? <span className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700">Assento repetido: {repetidos.join(", ")}</span> : null}
       </div>
 
@@ -203,7 +209,7 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
             <p key={p.onibus} role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><b>O ônibus {p.onibus} passou do limite:</b> {p.resumo.precisa} passageiros para {LUGARES_ONIBUS} lugares. Mude {p.resumo.precisa - LUGARES_ONIBUS} para o outro.</p>
           ))}
           <EditarOnibus passageiros={dados} onde={onde} ocupado={mexendo} mover={mover} mudar={mudarOnibus} />
-          <p className="text-xs text-slate-500">A impressão sai com um ônibus por folha; escolha um deles acima para imprimir só ele.</p>
+          <p className="text-xs text-slate-500">A impressão sai com um ônibus por folha e o Excel com um ônibus por aba; escolha um deles acima para tirar só ele.</p>
           {semOnibus.length ? (
             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <span className="min-w-0 flex-1 basis-56"><b>{semOnibus.length} passageiro{semOnibus.length === 1 ? "" : "s"} sem ônibus.</b> Entraram depois da separação ou não couberam nos 92 lugares.</span>
@@ -214,7 +220,7 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
         </div>
       ) : null}
 
-      {partes.filter((p) => (dois ? (p.onibus ? ver === 0 || ver === p.onibus : p.linhas.length > 0 && ver === 0) : true)).map((parte, iParte) => {
+      {naTela.map((parte, iParte) => {
         let n = 0;
         let pontoAtual = "";
         const daqui = parte.linhas;
