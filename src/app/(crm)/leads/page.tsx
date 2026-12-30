@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { MessageCircle } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
-import { listarEtapas, listarNegociacoes, NOME_ORIGEM } from "@/lib/funil";
+import { etapasEmUso, listarEtapas, listarNegociacoes, NOME_ORIGEM } from "@/lib/funil";
 import { Paginacao, paginar } from "@/components/paginacao";
 import { corSegura } from "@/lib/marca";
 import { formatarData, tempoRelativo } from "@/lib/formato";
@@ -34,7 +34,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
 
   const abas: { valor: string; rotulo: string; qtd: number }[] = [
     { valor: "abertos", rotulo: "Em aberto", qtd: totalAbertos },
-    ...etapas.map((e) => ({ valor: String(e.id), rotulo: e.nome, qtd: contagem.get(e.id) ?? 0 })),
+    ...etapasEmUso(etapas, contagem.keys()).map((e) => ({ valor: String(e.id), rotulo: e.nome, qtd: contagem.get(e.id) ?? 0 })),
     { valor: "todos", rotulo: "Todos", qtd: todas.length },
   ];
 

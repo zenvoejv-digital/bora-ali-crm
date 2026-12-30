@@ -11,6 +11,14 @@ export type Etapa = {
   sistema_chave: string | null;
 };
 
+/** Etapas que a equipe não usa: saíram das telas (30/12/2026). Continuam no banco por causa do histórico dos cartões. */
+const ETAPAS_RETIRADAS = ["Em contato", "Orçamento enviado"];
+/** Etapas para mostrar. Uma etapa retirada só reaparece se houver cartão nela, para nenhum cliente sumir. */
+export const etapasEmUso = <T extends Pick<Etapa, "id" | "nome">>(etapas: T[], comCartao: Iterable<number> = []): T[] => {
+  const usadas = new Set(comCartao);
+  return etapas.filter((e) => !ETAPAS_RETIRADAS.includes(e.nome) || usadas.has(e.id));
+};
+
 export type Negociacao = {
   id: number;
   titulo: string;

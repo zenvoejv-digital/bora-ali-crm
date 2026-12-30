@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore, useTransition, type DragEvent } from "react";
 import Link from "@/components/link";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, MapPin, MessageCircle, MoreHorizontal, RotateCcw, Search, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, MapPin, MessageCircle, MoreHorizontal, RotateCcw, Search, Users } from "lucide-react";
 import { moverNegociacao } from "./actions";
 import { formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, mensagemLead } from "@/lib/whatsapp";
@@ -48,7 +48,6 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
   const [alvo, setAlvo] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
-  const [verEncerradas, setVerEncerradas] = useState(false);
   const [abertaNoCelular, setAbertaNoCelular] = useState<number>(etapas.find((e) => e.tipo === "aberta")?.id ?? etapas[0]?.id);
   const [limites, setLimites] = useState<Record<number, number>>({});
   const telaGrande = useSyncExternalStore(assinarTela, () => window.matchMedia(TELA_GRANDE).matches, () => true);
@@ -56,7 +55,6 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
 
   // caminho das setas: etapas abertas e depois "ganho" (Perdido só pelo menu)
   const caminho = useMemo(() => etapas.filter((e) => e.tipo !== "perdido"), [etapas]);
-  const encerrada = (e: EtapaKanban) => e.tipo !== "aberta";
 
   const filtrados = useMemo(() => {
     if (!busca.trim()) return cartoes;
@@ -232,11 +230,8 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
     );
   }
 
-  const abertas = etapas.filter((e) => !encerrada(e));
-  const fechadas = etapas.filter(encerrada);
   // em Fechado, mas com a reserva excluída: parece vendido e a pessoa não está na viagem
   const fechadosSemVaga = cartoes.filter((c) => c.semReserva && etapas.find((e) => e.id === c.etapaId)?.tipo === "ganho");
-  const visiveis = verEncerradas ? etapas : abertas;
   const etapaCelular = etapas.find((e) => e.id === abertaNoCelular) ?? etapas[0];
 
   return (
@@ -260,42 +255,13 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, telefone, código ou destino" className="campo py-2 pl-9" />
         </label>
-        <button type="button" onClick={() => setVerEncerradas((v) => !v)} aria-pressed={verEncerradas} className="botao-secundario hidden py-2 lg:inline-flex">
-          {verEncerradas ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-          {verEncerradas ? "Esconder fechados e perdidos" : "Mostrar fechados e perdidos"}
-        </button>
       </div>
 
       {/* Computador: todas as etapas cabem na tela, sem rolar para o lado */}
       {telaGrande ? <div className="hidden gap-3 lg:flex">
-        <div className="grid flex-1 gap-3" style={{ gridTemplateColumns: `repeat(${visiveis.length}, minmax(0, 1fr))` }}>
-          {visiveis.map((e) => coluna(e))}
+        <div className="grid flex-1 gap-3" style={{ gridTemplateColumns: `repeat(${etapas.length}, minmax(0, 1fr))` }}>
+          {etapas.map((e) => coluna(e))}
         </div>
-        {!verEncerradas ? (
-          <aside className="flex w-36 shrink-0 flex-col gap-3" aria-label="Etapas encerradas">
-            {fechadas.map((e) => {
-              const n = porEtapa.get(e.id)?.length ?? 0;
-              return (
-                <button
-                  key={e.id}
-                  type="button"
-                  {...alvoDeSoltar(e.id)}
-                  onClick={() => setVerEncerradas(true)}
-                  title={`Solte um cartão aqui para mover para ${e.nome}. Clique para ver os cartões.`}
-                  className={clsx(
-                    "flex flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-6 text-center outline-2 -outline-offset-2 outline-dashed",
-                    alvo === e.id ? "bg-[color-mix(in_srgb,var(--cor-primaria)_5%,white)] outline-primaria" : "bg-[#fbfcfd] outline-slate-200 hover:bg-white",
-                  )}
-                >
-                  <span className="size-2.5 rounded-full" style={{ background: e.cor }} aria-hidden />
-                  <span className="text-sm font-semibold text-slate-700">{e.nome}</span>
-                  <span className="text-2xl font-bold text-slate-900">{n}</span>
-                  <span className="text-[11px] text-slate-400">solte aqui</span>
-                </button>
-              );
-            })}
-          </aside>
-        ) : null}
       </div> : null}
 
       {/* Celular e tablet: uma etapa por vez, escolhida nas abas */}
