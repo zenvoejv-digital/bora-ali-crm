@@ -539,6 +539,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
           })}
           {lista.length === 0 ? <p className="cartao px-5 py-12 text-center text-slate-400">Nenhum menor acompanhante com esse filtro.</p> : null}
         </div>
+      ) : q && !lista.length ? (
+        <p className="cartao px-5 py-10 text-center text-sm text-slate-500">Nenhuma reserva encontrada. Tente só o primeiro nome, o CPF ou os últimos números do telefone; a reserva também pode estar no nome de outra pessoa.</p>
       ) : (
       <div className="cartao overflow-hidden">
         <div className="relative overflow-x-auto">
@@ -639,7 +641,7 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                 );
               })}
               {lista.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-500">{q ? "Nenhuma reserva encontrada. Tente só o primeiro nome, o CPF ou os últimos números do telefone; a reserva também pode estar no nome de outra pessoa." : "Nenhuma reserva com esse filtro."}</td></tr>
+                <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-500">Nenhuma reserva com esse filtro.</td></tr>
               ) : null}
             </tbody>
           </table>
