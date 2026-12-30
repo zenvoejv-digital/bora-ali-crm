@@ -11,12 +11,14 @@ type Props = {
   resumo: ReturnType<typeof resumoBancos>;
   sentar: (l: LinhaLista, banco: string) => void;
   liberar: (l: LinhaLista) => void;
+  /** com 2 ônibus: "Ônibus 1" */
+  titulo?: string;
 };
 const chave = (l: LinhaLista) => `${l.codigo}-${l.ordem}`;
 const curto = (nome: string) => nome.trim().split(/\s+/)[0] ?? "";
 
 /** Mapa dos bancos do ônibus: toque num banco e escolha quem senta ali. Não sai na impressão. */
-export function MapaBancos({ bancos, passageiros, resumo, sentar, liberar }: Props) {
+export function MapaBancos({ bancos, passageiros, resumo, sentar, liberar, titulo }: Props) {
   const [banco, setBanco] = useState("");
   const noBanco = new Map<string, LinhaLista[]>();
   for (const p of passageiros) if (p.assento && ocupaBanco(p)) noBanco.set(p.assento, [...(noBanco.get(p.assento) ?? []), p]);
@@ -34,7 +36,7 @@ export function MapaBancos({ bancos, passageiros, resumo, sentar, liberar }: Pro
   return (
     <details className="cartao mb-4 p-4 print:hidden" open>
       <summary className="cursor-pointer text-sm font-semibold text-slate-900">
-        <Armchair className="mr-1 inline size-4" aria-hidden /> Bancos: <span className="font-normal text-slate-600">{contas}</span>
+        <Armchair className="mr-1 inline size-4" aria-hidden /> {titulo ? `${titulo} · bancos` : "Bancos"}: <span className="font-normal text-slate-600">{contas}</span>
         {resumo.sobra != null ? (
           <span className={`selo ml-2 ${resumo.sobra < 0 ? "bg-red-100 text-red-800" : resumo.sobra === 0 ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
             {resumo.sobra < 0 ? `faltam ${-resumo.sobra}` : resumo.sobra === 0 ? "ônibus completo" : `sobra${resumo.sobra === 1 ? "" : "m"} ${resumo.sobra}`}
@@ -46,7 +48,7 @@ export function MapaBancos({ bancos, passageiros, resumo, sentar, liberar }: Pro
       ) : (
         <div className="mt-3 grid gap-4 md:grid-cols-[auto_minmax(0,1fr)]">
           <div>
-            <div className="grid grid-cols-[repeat(2,4rem)_1rem_repeat(2,4rem)] gap-1" role="group" aria-label="Mapa dos bancos">
+            <div className="grid grid-cols-[repeat(2,4rem)_1rem_repeat(2,4rem)] gap-1" role="group" aria-label={titulo ? `Mapa dos bancos do ${titulo}` : "Mapa dos bancos"}>
               {Array.from({ length: bancos }, (_, i) => {
                 const b = String(i + 1);
                 const quem = noBanco.get(b) ?? [];
@@ -66,7 +68,7 @@ export function MapaBancos({ bancos, passageiros, resumo, sentar, liberar }: Pro
                 );
               })}
             </div>
-            <p className="mt-2 text-[11px] text-slate-500">Usa o número de vagas da viagem ({bancos}). A posição no ônibus real pode mudar.</p>
+            <p className="mt-2 text-[11px] text-slate-500">{titulo ? `${titulo}: ${bancos} lugares.` : `Usa o número de vagas da viagem (${bancos}).`} A posição no ônibus real pode mudar.</p>
           </div>
           <div className="space-y-3 text-sm">
             {banco ? (

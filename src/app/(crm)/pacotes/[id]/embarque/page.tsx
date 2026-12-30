@@ -8,6 +8,8 @@ import { buscarViagemAgenda } from "@/lib/viagens-servidor";
 import { paraSite } from "@/lib/viagens";
 import { listaDeEmbarque, ocupaBanco } from "@/lib/embarque";
 import type { LinhaReserva } from "@/lib/contrato";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { lerLugares } from "@/lib/onibus";
 import { ListaPassageiros } from "./lista";
 import { passageirosRepetidos } from "@/lib/duplicados";
 import { AvisoPassageirosRepetidos } from "@/components/aviso-passageiros-repetidos";
@@ -22,7 +24,11 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
   const v = await buscarViagemAgenda(id);
   if (!v) notFound();
   const supabase = await createClient();
-  const { data } = await supabase.from("reservas").select("codigo, ordem, status, tipo, nome, viagem_id, total_reserva, dados").eq("viagem_id", id).order("codigo").order("ordem");
+  const admin = createAdminClient();
+  const [{ data }, onibus] = await Promise.all([
+    supabase.from("reservas").select("codigo, ordem, status, tipo, nome, viagem_id, total_reserva, dados").eq("viagem_id", id).order("codigo").order("ordem"),
+    admin ? admin.from("viagem_onibus").select("quantidade, lugares").eq("viagem_id", id).maybeSingle() : null,
+  ]);
   const s = paraSite(v);
   const pax = listaDeEmbarque((data ?? []) as LinhaReserva[], s);
   const repetidos = passageirosRepetidos(pax);
@@ -54,6 +60,9 @@ export default async function EmbarquePage({ params }: PageProps<"/pacotes/[id]/
           gestao={perfil.papel !== "vendedor"}
           viagem={{ valor: s.valor, data: s.data, dataIda: s.dataIda, criancas: s.criancas }}
           viagemId={id}
+          destino={v.destino}
+          onibusInicial={onibus?.data?.quantidade === 2 ? 2 : 1}
+          lugaresIniciais={lerLugares(onibus?.data?.lugares)}
           bancos={v.vagas && v.vagas > 0 ? v.vagas : null}
           linhas={pax.map((p) => ({
             codigo: p.codigo, ordem: p.ordem, contratante: p.contratante, nomeContratante: p.nomeContratante, embarqueGrupo: p.embarqueGrupo,
