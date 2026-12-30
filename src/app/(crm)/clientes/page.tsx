@@ -71,7 +71,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
           <span className="mb-1 block text-xs font-semibold text-slate-500">Buscar</span>
           <span className="relative block">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
-            <input name="q" defaultValue={q} placeholder="Nome, CPF, telefone, cidade ou e-mail" className="campo pl-9" />
+            <input name="q" defaultValue={q} placeholder="Nome, CPF, telefone ou código da reserva" className="campo pl-9" />
           </span>
         </label>
         <label className="block">

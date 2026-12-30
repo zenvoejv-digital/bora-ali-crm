@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "@/components/link";
 import clsx from "clsx";
-import { Baby, Bus, Store, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Users } from "lucide-react";
+import { Baby, Bus, Store, ChevronRight, CircleDollarSign, FileCheck2, FileSpreadsheet, MessageCircle, Search, Users } from "lucide-react";
+import { bateBusca } from "@/lib/busca";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { MenoresReserva, SeloMenor } from "@/components/menores-reserva";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { exigirModulo } from "@/lib/sessao";
@@ -37,6 +39,17 @@ function propsCobranca(r: Reserva) {
   };
 }
 
+/** Reservas excluídas ("perdida") que batem com a busca: explica por que a reserva não aparece mais. */
+async function excluidasQueBatem(q: string) {
+  const admin = createAdminClient();
+  if (!admin) return [];
+  const { data } = await admin.from("reservas_excluidas").select("codigo, excluida_em, por, resumo").order("excluida_em", { ascending: false }).limit(500);
+  return (data ?? [])
+    .map((e) => ({ codigo: String(e.codigo), em: String(e.excluida_em ?? ""), por: String(e.por ?? ""), ...((e.resumo ?? {}) as { nome?: string; destino?: string; data?: string; passageiros?: string[] }) }))
+    .filter((e) => bateBusca(q, { nomes: [e.nome, ...(e.passageiros ?? [])], codigos: [e.codigo] }))
+    .slice(0, 10);
+}
+
 /** A mesma reserva aparece em até 3 quadros: as mensagens (com o Pix copia e cola) são montadas uma vez só por página. */
 function montarPropsAcoes(r: Reserva) {
   return {
@@ -56,7 +69,8 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   const perfil = await exigirModulo("reservas");
   const podeMudar = perfil.papel !== "vendedor";
   const params = await searchParams;
-  const todas = await listarReservas();
+  const q = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
+  const [todas, excluidas] = await Promise.all([listarReservas(), q ? excluidasQueBatem(q) : []]);
   const viagens = agruparViagens(todas);
   const prontos = new Map<string, ReturnType<typeof montarPropsAcoes>>();
   const propsAcoes = (r: Reserva) => {
@@ -71,7 +85,15 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
   // aba de menores: só os que viajam como acompanhantes, junto do contratante responsável
   // (menor viajando sozinho com autorização é tratado como reserva normal, com tudo indo para o responsável)
   const comAcompanhantes = (r: Reserva) => r.menores.some((m) => !m.ehContratante);
-  const lista = todas.filter(
+  const achou = (r: Reserva) =>
+    bateBusca(q, {
+      codigos: [r.codigo],
+      nomes: r.passageiros.flatMap((p) => [p.nome, p.dados?.Nome, p.dados?.["Responsável (nome)"]]),
+      cpfs: r.passageiros.flatMap((p) => [p.dados?.CPF, p.dados?.["Responsável (CPF)"]]),
+      telefones: r.passageiros.flatMap((p) => [p.telefone, p.dados?.Telefone, p.dados?.["Responsável (telefone)"]]),
+    });
+  // a busca procura em todas as reservas, sem olhar os outros filtros
+  const lista = q ? todas.filter(achou) : todas.filter(
     (r) => (!viagemSel || r.viagemId === viagemSel) && (!statusSel || r.status === statusSel) && (!soMenores || comAcompanhantes(r)),
   );
   const { itens: naPagina, ...pg } = paginar(lista, params.pag, 12);
@@ -121,6 +143,27 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
         }
       />
 
+      <form role="search" action="/reservas" className="cartao mb-6 flex flex-wrap items-center gap-2 p-4">
+        <label className="relative min-w-0 flex-1 basis-64">
+          <span className="sr-only">Buscar reserva</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <input key={q} type="search" name="q" defaultValue={q} autoComplete="off" placeholder="Código, CPF, telefone ou nome" className="campo pl-9" />
+        </label>
+        <button className="botao-primario">Buscar</button>
+        {q ? <Link href="/reservas" className="botao-secundario">Limpar</Link> : null}
+      </form>
+
+      {q && excluidas.length ? (
+        <section className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" aria-label="Reservas excluídas">
+          <p className="font-semibold">Encontrei em reservas excluídas (sem vaga na viagem):</p>
+          <ul className="mt-1 space-y-1">
+            {excluidas.map((e) => <li key={e.codigo}><b>{e.codigo}</b> · {e.nome} · {e.destino} {e.data} · excluída em {formatarData(e.em)}{e.por ? ` por ${primeiroNome(e.por)}` : ""}</li>)}
+          </ul>
+          <p className="mt-2">Se a pessoa ainda vai viajar e não aparece abaixo com outra reserva, procure o cartão dela no <Link href="/funil" className="font-semibold underline">Funil</Link> e toque em &quot;Refazer reserva&quot;.</p>
+        </section>
+      ) : null}
+
+      {q ? null : <>
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6" aria-label="Resumo">
         {[
           { t: "Reservas ativas", v: ativas.length, n: `${todas.length} no total` },
@@ -455,14 +498,16 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
       </div>
       </details>
 
+      </>}
+
       <h2 id="lista" className="mb-3 flex scroll-mt-36 items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-600">
         <span className={clsx("h-4 w-1.5 rounded-full", COR_ABA[statusSel]?.ponto ?? "bg-primaria")} aria-hidden />
-        Reservas{statusSel ? ` · ${statusSel}` : ""}{soMenores ? " · menores com o responsável" : ""}{viagemSel ? ` · ${viagens.find((v) => v.id === viagemSel)?.destino ?? ""}` : ""}
+        {q ? <span className="normal-case">Resultado para “{q}”</span> : <>Reservas{statusSel ? ` · ${statusSel}` : ""}{soMenores ? " · menores com o responsável" : ""}{viagemSel ? ` · ${viagens.find((v) => v.id === viagemSel)?.destino ?? ""}` : ""}</>}
         <span className="font-normal normal-case text-slate-400">({lista.length})</span>
       </h2>
 
 
-      {soMenores ? (
+      {soMenores && !q ? (
         <div className="grid gap-4">
           {naPagina.map((r) => {
             const c = r.contratante;
@@ -594,14 +639,14 @@ export default async function ReservasPage({ searchParams }: PageProps<"/reserva
                 );
               })}
               {lista.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-400">Nenhuma reserva com esse filtro.</td></tr>
+                <tr><td colSpan={7} className="px-5 py-12 text-center text-slate-500">{q ? "Nenhuma reserva encontrada. Tente só o primeiro nome, o CPF ou os últimos números do telefone; a reserva também pode estar no nome de outra pessoa." : "Nenhuma reserva com esse filtro."}</td></tr>
               ) : null}
             </tbody>
           </table>
         </div>
       </div>
       )}
-      <Paginacao {...pg} mostrados={naPagina.length} href={(n) => { const [u, ancora] = link({ viagem: viagemSel, status: statusSel }).split("#"); return `${u}${u.includes("?") ? "&" : "?"}pag=${n}#${ancora}`; }} />
+      <Paginacao {...pg} mostrados={naPagina.length} href={(n) => { if (q) return `/reservas?q=${encodeURIComponent(q)}&pag=${n}#lista`; const [u, ancora] = link({ viagem: viagemSel, status: statusSel }).split("#"); return `${u}${u.includes("?") ? "&" : "?"}pag=${n}#${ancora}`; }} />
     </>
   );
 }

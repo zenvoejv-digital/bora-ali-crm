@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, MapPin, MessageCir
 import { moverNegociacao } from "./actions";
 import { formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, mensagemLead } from "@/lib/whatsapp";
+import { bateBusca } from "@/lib/busca";
 
 export type EtapaKanban = { id: number; nome: string; cor: string; tipo: string };
 export type CartaoKanban = {
@@ -41,10 +42,6 @@ function assinarTela(f: () => void) {
   return () => m.removeEventListener("change", f);
 }
 
-function norm(t: string) {
-  return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
-
 export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; cartoes: CartaoKanban[] }) {
   const [cartoes, setCartoes] = useState(iniciais);
   const [arrastando, setArrastando] = useState<number | null>(null);
@@ -62,9 +59,10 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
   const encerrada = (e: EtapaKanban) => e.tipo !== "aberta";
 
   const filtrados = useMemo(() => {
-    const q = norm(busca.trim());
-    if (!q) return cartoes;
-    return cartoes.filter((c) => norm([c.clienteNome, c.destino ?? "", c.titulo, c.responsavel ?? ""].join(" ")).includes(q));
+    if (!busca.trim()) return cartoes;
+    return cartoes.filter((c) =>
+      bateBusca(busca, { outros: [[c.clienteNome, c.destino, c.titulo, c.responsavel].join(" ")], telefones: [c.telefone], codigos: [/BA-[A-Z0-9]+/.exec(c.titulo)?.[0]] }),
+    );
   }, [cartoes, busca]);
 
   const porEtapa = useMemo(() => {
@@ -260,7 +258,7 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
         <label className="relative min-w-0 flex-1 sm:max-w-xs">
           <span className="sr-only">Buscar no funil</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, destino ou vendedor" className="campo py-2 pl-9" />
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente, telefone, código ou destino" className="campo py-2 pl-9" />
         </label>
         <button type="button" onClick={() => setVerEncerradas((v) => !v)} aria-pressed={verEncerradas} className="botao-secundario hidden py-2 lg:inline-flex">
           {verEncerradas ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}

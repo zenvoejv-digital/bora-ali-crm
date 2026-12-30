@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { bateBusca, trechoDeCodigo } from "@/lib/busca";
 import { dataAproximada } from "@/lib/reservas";
 
 export { DIAS_ATIVO, DIAS_ATENCAO, DIAS_RISCO, calcularRisco, COR_RISCO, type Risco } from "@/lib/clientes-risco";
@@ -101,21 +102,22 @@ function resumir(c: ClienteBase, vs: Map<string, ViagemDoCliente> | undefined, a
   };
 }
 
+/** Busca por nome, CPF, telefone, cidade, e-mail ou código da reserva (de qualquer passageiro dela). */
 export async function listarClientes(busca?: string): Promise<ClienteResumo[]> {
   const supabase = await createClient();
-  let q = supabase.from("clientes").select(SELECT_CLIENTE).order("nome").limit(5000);
   const termo = (busca ?? "").trim();
-  if (termo) {
-    const digitos = termo.replace(/\D/g, "");
-    const seguro = termo.replace(/[%,()]/g, " ");
-    const filtros = [`nome.ilike.%${seguro}%`, `cidade.ilike.%${seguro}%`, `email.ilike.%${seguro}%`];
-    if (digitos.length >= 3) filtros.push(`cpf.ilike.%${digitos}%`, `telefone.ilike.%${digitos}%`);
-    q = q.or(filtros.join(","));
-  }
-  const { data, error } = await q;
+  const codigo = trechoDeCodigo(termo);
+  const [{ data, error }, daReserva] = await Promise.all([
+    supabase.from("clientes").select(SELECT_CLIENTE).order("nome").limit(5000),
+    codigo ? supabase.from("reservas").select("cliente_id").ilike("codigo", `BA-${codigo}%`).limit(500) : null,
+  ]);
   if (error) throw new Error(`Erro ao carregar clientes: ${error.message}`);
-  const clientes = (data ?? []) as ClienteBase[];
-  const vs = await viagensPorCliente(termo ? clientes.map((c) => c.id) : undefined);
+  let clientes = (data ?? []) as ClienteBase[];
+  if (termo) {
+    const ids = new Set((daReserva?.data ?? []).map((r) => r.cliente_id as number | null));
+    clientes = clientes.filter((c) => ids.has(c.id) || bateBusca(termo, { nomes: [c.nome], cpfs: [c.cpf], telefones: [c.telefone], outros: [c.cidade, c.email] }));
+  }
+  const vs = !clientes.length ? new Map<number, Map<string, ViagemDoCliente>>() : await viagensPorCliente(termo && clientes.length <= 100 ? clientes.map((c) => c.id) : undefined);
   const agora = Date.now();
   return clientes.map((c) => resumir(c, vs.get(c.id), agora));
 }
