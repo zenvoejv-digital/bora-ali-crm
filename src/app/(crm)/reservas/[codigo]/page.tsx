@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { situacaoSemComprovante, TITULO_PARTE, valorDaParte, type Parte } from "@/lib/comprovante";
+import { conferirSoma, situacaoSemComprovante, TITULO_PARTE, valorDaParte, type Parte } from "@/lib/comprovante";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Baby, ExternalLink, FileSignature, MessageCircle, Printer, Receipt } from "lucide-react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
@@ -79,6 +79,7 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
   const prazoSinal = String(d._crm_prazo ?? "") ? new Date(String(d._crm_prazo)) : lerDataBr(d["Prazo do sinal"]);
   const comprovantes = (Array.isArray(d._crm_comprovantes) ? d._crm_comprovantes : []) as ComprovanteGuardado[];
   const pagamentos = lerPagamentos(d);
+  const somaFecha = conferirSoma(comprovantes, total);
   const registrados = new Set(pagamentos.map((p) => p.comprovante));
   const falta = restanteAPagar(d, total, sinal);
   const comprovanteDaPlanilha = linkDrive(String(d._comprovante_url ?? ""));
@@ -283,7 +284,10 @@ export default async function ReservaPage({ params }: PageProps<"/reservas/[codi
                               </a>
                               <p className="text-xs text-slate-500">{fmtDataHoraSP(new Date(x.em))} · {x.por}</p>
                               {registrados.has(x.caminho) ? <p className="text-xs font-medium text-emerald-700">✓ Registrado em Pagamentos{x.valor ? ` · valor lido ${brl(Number(x.valor))}` : ""}</p> :
-                              <p className={`text-xs ${x.leitura.startsWith("✓") ? "text-emerald-700" : x.leitura.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{x.leitura}</p>}
+                              (() => {
+                                const t = somaFecha && !x.leitura.startsWith("✓") ? `${x.valor ? `Valor lido ${brl(Number(x.valor))}. ` : ""}${somaFecha}` : x.leitura;
+                                return <p className={`text-xs ${t.includes("✓") ? "text-emerald-700" : t.startsWith("⚠") ? "text-amber-700" : "text-slate-500"}`}>{t}</p>;
+                              })()}
                               {gestao ? <div className="mt-1.5"><ExcluirComprovante codigo={codigo} caminho={x.caminho} status={status} voltarPara={situacaoSemComprovante(comprovantes, x.caminho, status)} /></div> : null}
                             </li>
                           ))}

@@ -3,7 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { menoresDaReserva, type Menor } from "@/lib/menores";
 import { brl, numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
-import { ehParte, leituraAtual, pagouNoCartao, situacaoSemComprovante, TITULO_PARTE } from "@/lib/comprovante";
+import { conferirSoma, ehParte, leituraAtual, pagouNoCartao, situacaoSemComprovante, TITULO_PARTE } from "@/lib/comprovante";
 import { oQueFazerAtual } from "@/lib/o-que-fazer";
 import { CAMPOS_COLO, regraColo, usaVaga, type ViagemColo } from "@/lib/viagens";
 import { cobradoEm } from "@/lib/trava-envio";
@@ -225,8 +225,12 @@ export function agruparReservas(linhas: LinhaReserva[], viagens: Record<string, 
     const doCrm = (Array.isArray(bruto) ? bruto : []) as { caminho: string; leitura: string; valor?: number | null; parte?: string }[];
     // a leitura do comprovante guardado no CRM vale mais que a anotada pela planilha;
     // refeita pelo valor lido, para um aviso antigo ("enviado como sinal") não ficar depois de pago
-    const leitura =
-      leituraAtual(doCrm.at(-1), c.status ?? "", numeroBr(d["Sinal (50%)"]), numeroBr(d["Total da reserva"]) || Number(c.total_reserva ?? 0), pagouNoCartao(c.pagamento ?? d.Pagamento)) || texto(d, "_comprovante_leitura");
+    const totalDaReserva = numeroBr(d["Total da reserva"]) || Number(c.total_reserva ?? 0);
+    const registros = lerPagamentos(d);
+    const lida = leituraAtual(doCrm.at(-1), c.status ?? "", numeroBr(d["Sinal (50%)"]), totalDaReserva, pagouNoCartao(c.pagamento ?? d.Pagamento));
+    // não bateu sozinho: vale a soma dos comprovantes, ou o gestor já ter registrado este em Pagamentos
+    const resolvida = !lida || lida.startsWith("✓") ? "" : registros.some((p) => p.comprovante === doCrm.at(-1)?.caminho) ? "✓ Registrado em Pagamentos." : conferirSoma(doCrm, totalDaReserva);
+    const leitura = resolvida || lida || texto(d, "_comprovante_leitura");
     lista.push({
       codigo,
       recebidoEm: c.recebido_em,
@@ -266,7 +270,7 @@ export function agruparReservas(linhas: LinhaReserva[], viagens: Record<string, 
         voltarPara: situacaoSemComprovante(doCrm, x.caminho, c.status ?? ""),
       })),
       contratoUrl: linkDrive(texto(d, "_contrato_url")),
-      pagamentos: (() => { const p = lerPagamentos(d); return p.length ? resumoPagamentos(p, numeroBr(d["Total da reserva"]) || Number(c.total_reserva ?? 0)) : null; })(),
+      pagamentos: registros.length ? resumoPagamentos(registros, totalDaReserva) : null,
       menores: menoresDaReserva(g),
       aniversariantes: descontosDaReserva(g, Number(viagens[c.viagem_id ?? ""]?.valor ?? 0)),
       ...contarLugares(g, viagens[c.viagem_id ?? ""]),

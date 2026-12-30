@@ -130,6 +130,16 @@ export function leituraAtual(item: { leitura?: string; valor?: number | null; pa
 }
 
 /**
+ * Pagamento dividido (ex.: uma parte no Pix e o resto no cartão): nenhum comprovante bate sozinho, mas juntos dão o total.
+ * Aceita até 5 centavos de diferença (arredondamento). "" quando a soma não fecha.
+ */
+export function conferirSoma(itens: { valor?: number | null }[], total: number): string {
+  if (itens.length < 2 || !(total > 0) || itens.some((x) => !(Number(x.valor) > 0))) return "";
+  const soma = Math.round(itens.reduce((s, x) => s + Number(x.valor), 0) * 100) / 100;
+  return Math.abs(soma - total) < 0.051 ? `✓ Os ${itens.length} comprovantes somam ${brl(soma)} e fecham o valor total (${brl(total)}).` : "";
+}
+
+/**
  * O sinal desta reserva já foi pago? "Aguardando sinal" quer dizer que não, mesmo que tenha sobrado uma data antiga;
  * pagamento desfeito (comprovante errado apagado) só volta a valer com um pagamento novo.
  */
