@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore, useTransition, type DragEvent } from "react";
 import Link from "@/components/link";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, MapPin, MessageCircle, MoreHorizontal, Search, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, Eye, EyeOff, MapPin, MessageCircle, MoreHorizontal, RotateCcw, Search, Users } from "lucide-react";
 import { moverNegociacao } from "./actions";
 import { formatarMoeda, tempoRelativo } from "@/lib/formato";
 import { linkWhatsApp, mensagemLead } from "@/lib/whatsapp";
@@ -23,6 +23,8 @@ export type CartaoKanban = {
   clienteNome: string;
   telefone: string | null;
   responsavel: string | null;
+  /** a reserva deste cartão foi excluída: a pessoa não tem vaga */
+  semReserva: boolean;
 };
 
 /**
@@ -151,6 +153,14 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
           {c.numPessoas ? <span className="inline-flex items-center gap-1"><Users className="size-3" aria-hidden />{c.numPessoas}</span> : null}
           {c.valor ? <span className="font-semibold text-slate-700">{formatarMoeda(c.valor)}</span> : null}
         </div>
+        {c.semReserva ? (
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {etapas.find((e) => e.id === c.etapaId)?.tipo !== "perdido" ? <span className="selo bg-amber-100 text-amber-800">Sem vaga</span> : null}
+            <Link href={`/reservas/nova?cartao=${c.id}`} title="A reserva foi excluída. Abre a nova reserva já preenchida com o cadastro do cliente." className="inline-flex items-center gap-1 rounded-lg bg-primaria px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90">
+              <RotateCcw className="size-3.5" aria-hidden /> Refazer reserva
+            </Link>
+          </div>
+        ) : null}
         <div className="mt-2 flex items-center justify-between gap-1">
           <span className="truncate text-[11px] text-slate-400">
             {tempoRelativo(c.criadoEm)} · {c.origemNome}
@@ -226,6 +236,8 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
 
   const abertas = etapas.filter((e) => !encerrada(e));
   const fechadas = etapas.filter(encerrada);
+  // em Fechado, mas com a reserva excluída: parece vendido e a pessoa não está na viagem
+  const fechadosSemVaga = cartoes.filter((c) => c.semReserva && etapas.find((e) => e.id === c.etapaId)?.tipo === "ganho");
   const visiveis = verEncerradas ? etapas : abertas;
   const etapaCelular = etapas.find((e) => e.id === abertaNoCelular) ?? etapas[0];
 
@@ -236,6 +248,13 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
           <CircleAlert className="size-4 shrink-0" aria-hidden /> {erro}
         </div>
       ) : null}
+
+      {fechadosSemVaga.map((c) => (
+        <div key={c.id} role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span className="min-w-0 flex-1 basis-56"><b>{c.clienteNome} está em Fechado, mas sem vaga{c.destino ? ` em ${c.destino}` : ""}.</b> A reserva foi excluída, e mudar o cartão não coloca a pessoa na viagem.</span>
+          <Link href={`/reservas/nova?cartao=${c.id}`} className="botao-primario"><RotateCcw className="size-4" aria-hidden /> Refazer reserva</Link>
+        </div>
+      ))}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <label className="relative min-w-0 flex-1 sm:max-w-xs">

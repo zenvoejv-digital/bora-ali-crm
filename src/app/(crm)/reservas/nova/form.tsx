@@ -6,6 +6,7 @@ import { Plus, Save, Trash2, UserCheck } from "lucide-react";
 import { Campo } from "@/components/form-acao";
 import { cpfValido, diagnosticoCpf, formatarCpf } from "@/lib/cpf";
 import { aplicarCadastro, type Preenchidos } from "@/lib/preencher-cadastro";
+import type { RefazerInicial } from "@/lib/refazer-reserva";
 import type { FaixaCrianca } from "@/lib/viagens";
 import { idadeHoje, precoPassageiro, soValorTotal } from "@/lib/preco-passageiro";
 import { buscarCadastroLoja, criarReservaLoja } from "../actions";
@@ -50,14 +51,14 @@ function Aviso({ texto, achou }: AvisoCadastro) {
   );
 }
 
-export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
+export function FormReservaLoja({ viagens, refazer = null }: { viagens: ViagemLoja[]; refazer?: RefazerInicial | null }) {
   const router = useRouter();
   const [salvando, iniciar] = useTransition();
   const [erro, setErro] = useState("");
   const [aviso, setAviso] = useState(SEM_AVISO);
-  const [viagemId, setViagemId] = useState("");
+  const [viagemId, setViagemId] = useState(() => (viagens.some((x) => x.id === refazer?.viagemId) ? refazer!.viagemId : ""));
   const [f, setF] = useState({
-    nome: "", cpf: "", rg: "", nasc: "", tel: "", email: "", cep: "", rua: "", num: "", comp: "", bairro: "", cidade: "",
+    nome: "", cpf: refazer?.cpf ?? "", rg: "", nasc: "", tel: "", email: "", cep: "", rua: "", num: "", comp: "", bairro: "", cidade: "",
     embarque: "", emgNome: "", emgTel: "", valor: "", valorEditado: false, saude: "", obs: "", novidades: true,
     forma: "Pix", parcelas: 1, quitar: false,
   });
@@ -124,6 +125,14 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
     }
   }
 
+  // veio do "Refazer reserva" do funil: já procura o cadastro
+  const iniciou = useRef(false);
+  useEffect(() => {
+    if (iniciou.current || !refazer?.cpf) return;
+    iniciou.current = true;
+    queueMicrotask(() => void buscar(refazer.cpf, "", "c"));
+  });
+
   function salvar() {
     setErro("");
     const faltam: string[] = [];
@@ -152,7 +161,7 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
       prazoSinal: prazo24hIso(),
     };
     iniciar(async () => {
-      const r = await criarReservaLoja(payload);
+      const r = await criarReservaLoja(payload, refazer?.cartao);
       if (!r.ok) return setErro(r.erro);
       router.push(`/reservas/${r.codigo}`);
     });
@@ -163,6 +172,12 @@ export function FormReservaLoja({ viagens }: { viagens: ViagemLoja[] }) {
   return (
     <form className="grid gap-6 lg:grid-cols-[1fr_320px]" onSubmit={(e) => { e.preventDefault(); salvar(); }}>
       <div className="space-y-6">
+        {refazer ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p><b>Refazendo a reserva de {refazer.cliente}</b> ({refazer.codigo}, excluída).{viagemId ? "" : " Escolha a viagem."} Confirme o embarque com o cliente e salve: a vaga só é garantida depois de salvar.</p>
+            {refazer.outros.length ? <p className="mt-1">Também viajavam: {refazer.outros.join(", ")}. Adicione em Acompanhantes se ainda forem.</p> : null}
+          </div>
+        ) : null}
         <section className="cartao p-5">
           <h2 className="mb-3 text-base font-semibold text-slate-900">1. Viagem</h2>
           <Campo rotulo="Viagem *" dica="As vagas contam junto com as reservas do site.">

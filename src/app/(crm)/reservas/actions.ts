@@ -11,6 +11,7 @@ import { registrarReserva } from "@/lib/registrar-reserva";
 import { adicionarPassageiro, tirarPassageiro, type NovoPassageiro } from "@/lib/passageiros-reserva";
 import { cpfValido, formatarCpf, soDigitos } from "@/lib/cpf";
 import { nascimentoIso } from "@/lib/preencher-cadastro";
+import { religarCartao } from "@/lib/refazer-reserva";
 import { lerValorDigitado } from "@/lib/valores-reserva";
 import { CAMPOS_EDITAVEIS, editarPassageiro, editarValores, type Edicao } from "@/lib/editar-reserva";
 import { MAX_COMPROVANTE, TIPOS_COMPROVANTE, ehParte, NOME_PARTE, tipoDoComprovante } from "@/lib/comprovante";
@@ -222,7 +223,7 @@ async function codigoNovo(admin: NonNullable<ReturnType<typeof createAdminClient
  * Reserva feita na loja física pela equipe, direto no CRM. Grava igual à do site (mesma contagem de vagas,
  * mesma planilha), marcada como "Loja física". Depois o gestor marca o pagamento e manda o contrato.
  */
-export async function criarReservaLoja(entrada: unknown): Promise<{ ok: true; codigo: string } | { ok: false; erro: string }> {
+export async function criarReservaLoja(entrada: unknown, cartao?: number): Promise<{ ok: true; codigo: string } | { ok: false; erro: string }> {
   const perfil = await exigirModulo("reservas");
   const admin = createAdminClient();
   if (!admin) return { ok: false, erro: "Servidor sem configuração." };
@@ -233,10 +234,21 @@ export async function criarReservaLoja(entrada: unknown): Promise<{ ok: true; co
     const campo = r.error.issues[0]?.path.join(".") ?? "";
     return { ok: false, erro: `Confira o campo: ${campo || "dados da reserva"}.` };
   }
-  const res = await registrarReserva(admin, r.data, JSON.stringify(bruto), bruto);
+  // "Refazer reserva" do funil: o cartão antigo passa a ser o da reserva nova
+  const religado = cartao ? await religarCartao(await createClient(), admin, Number(cartao), codigo, String(r.data.contratante.cpf ?? ""), perfil.nome) : null;
+  let res;
+  try {
+    res = await registrarReserva(admin, r.data, JSON.stringify(bruto), bruto);
+  } catch (e) {
+    await religado?.desfazer();
+    throw e;
+  }
+  if (res.ok) await religado?.anotar();
+  else await religado?.desfazer();
   if (!res.ok) return { ok: false, erro: res.esgotado ? "Essa viagem está lotada." : "Não foi possível salvar a reserva. Tente de novo." };
   revalidatePath("/reservas");
   revalidatePath("/pacotes");
+  if (religado) revalidatePath("/funil");
   return { ok: true, codigo };
 }
 
