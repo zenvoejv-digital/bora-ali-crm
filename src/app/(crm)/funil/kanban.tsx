@@ -203,7 +203,7 @@ export function Kanban({ etapas, cartoes: iniciais }: { etapas: EtapaKanban[]; c
           alvo === etapa.id ? "border-[color-mix(in_srgb,var(--cor-primaria)_50%,white)] bg-[color-mix(in_srgb,var(--cor-primaria)_5%,white)] ring-2 ring-primaria/20" : "border-[#e7ecf3] bg-[#f2f5fa]",
         )}
       >
-        <header className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
+        <header className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-3 pb-2 pt-3">
           <div className="flex min-w-0 items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: etapa.cor }} aria-hidden />
             <h2 className="truncate text-sm font-semibold text-slate-800">{etapa.nome}</h2>
