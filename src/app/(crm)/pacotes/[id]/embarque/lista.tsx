@@ -8,6 +8,7 @@ import { BotaoImprimir } from "./imprimir";
 import type { ViagemPreco } from "@/lib/preco-passageiro";
 import { AdicionarPassageiro, TirarPassageiro } from "./adicionar";
 import { MapaBancos } from "./mapa-bancos";
+import { EditarOnibus } from "./editar-onibus";
 import { definirOnibus, mudarDeOnibus } from "./onibus-actions";
 import { chavePax, LUGARES_ONIBUS, onibusDeCada, type Lugares, type Onibus } from "@/lib/onibus";
 import { salvarCampoLista, type CampoLista } from "./actions";
@@ -64,21 +65,28 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
     });
   }
 
-  /** O contratante leva a reserva inteira; o acompanhante muda sozinho. */
-  function mudarOnibus(l: LinhaLista, o: Onibus) {
-    const chaves = (l.contratante ? dados.filter((d) => d.codigo === l.codigo) : [l]).map(chavePax);
+  /** Leva estes passageiros para o ônibus. Quem estava só "seguindo a reserva" fica fixo onde está, para não perder o lugar. */
+  function mover(quem: LinhaLista[], o: Onibus) {
+    const codigos = new Set(quem.map((l) => l.codigo));
+    const mudancas: Lugares = {};
+    for (const d of dados) {
+      const atual = onde.get(chavePax(d));
+      if (codigos.has(d.codigo) && atual) mudancas[chavePax(d)] = atual;
+    }
+    for (const l of quem) mudancas[chavePax(l)] = o;
     const antes = lugares;
     setErro("");
-    // quem estava só "seguindo a reserva" fica onde está
-    const fixos = Object.fromEntries(dados.filter((d) => d.codigo === l.codigo && onde.get(chavePax(d))).map((d) => [chavePax(d), onde.get(chavePax(d))!]));
-    setLugares({ ...lugares, ...fixos, ...Object.fromEntries(chaves.map((c) => [c, o])) });
+    setLugares({ ...lugares, ...mudancas });
     iniciarOnibus(async () => {
-      const r = await mudarDeOnibus(viagemId, chaves, o).catch(() => ({ ok: false as const, mensagem: "Sem conexão. Tente de novo." }));
-      if (r.ok) return;
-      setErro(`${l.nome}: ${r.mensagem}`);
+      const r = await mudarDeOnibus(viagemId, mudancas).catch(() => ({ ok: false as const, mensagem: "Sem conexão. Tente de novo." }));
+      if (r.ok) return setLugares(r.lugares);
+      setErro(`Mudança de ônibus não salva: ${r.mensagem}`);
       setLugares(antes);
     });
   }
+
+  /** O contratante leva a reserva inteira; o acompanhante muda sozinho. */
+  const mudarOnibus = (l: LinhaLista, o: Onibus) => mover(l.contratante ? dados.filter((d) => d.codigo === l.codigo) : [l], o);
 
   function salvar(l: LinhaLista, campo: CampoLista, digitado: string) {
     const valor = arrumarCampoLista(campo, digitado);
@@ -191,7 +199,11 @@ export function ListaPassageiros({ viagemId, destino, linhas, bancos, viagem, ge
               );
             })}
           </div>
-          <p className="text-xs text-slate-500">Para mudar alguém, use a coluna Ônibus: o contratante leva a reserva inteira, o acompanhante muda sozinho. A impressão sai com um ônibus por folha; escolha um deles acima para imprimir só ele.</p>
+          {partes.filter((p) => p.onibus && p.resumo.precisa > LUGARES_ONIBUS).map((p) => (
+            <p key={p.onibus} role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><b>O ônibus {p.onibus} passou do limite:</b> {p.resumo.precisa} passageiros para {LUGARES_ONIBUS} lugares. Mude {p.resumo.precisa - LUGARES_ONIBUS} para o outro.</p>
+          ))}
+          <EditarOnibus passageiros={dados} onde={onde} ocupado={mexendo} mover={mover} mudar={mudarOnibus} />
+          <p className="text-xs text-slate-500">A impressão sai com um ônibus por folha; escolha um deles acima para imprimir só ele.</p>
           {semOnibus.length ? (
             <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <span className="min-w-0 flex-1 basis-56"><b>{semOnibus.length} passageiro{semOnibus.length === 1 ? "" : "s"} sem ônibus.</b> Entraram depois da separação ou não couberam nos 92 lugares.</span>

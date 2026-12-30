@@ -36,15 +36,17 @@ export async function definirOnibus(viagemId: string, quantidade: Onibus): Promi
   return { ok: true, quantidade, lugares };
 }
 
-/** Muda passageiros de ônibus. */
-export async function mudarDeOnibus(viagemId: string, chaves: string[], onibus: Onibus): Promise<Resposta> {
+/** Muda passageiros de ônibus: { "BA-ABC123-1": 2, … }. */
+export async function mudarDeOnibus(viagemId: string, mudancas: Lugares): Promise<Resposta> {
   await exigirModulo("reservas");
-  if ((onibus !== 1 && onibus !== 2) || !Array.isArray(chaves) || !chaves.length || chaves.length > 100 || chaves.some((c) => !/^BA-[A-Z0-9]{4,8}-\d{1,3}$/.test(c))) return erro("Dado inválido.");
+  const novos = lerLugares(mudancas);
+  const chaves = Object.keys(novos);
+  if (!chaves.length || chaves.length > 300 || chaves.length !== Object.keys(mudancas).length || chaves.some((c) => !/^BA-[A-Z0-9]{4,8}-\d{1,3}$/.test(c))) return erro("Dado inválido.");
   const admin = createAdminClient();
   if (!admin) return erro("Servidor sem configuração.");
   const { data, error: e1 } = await admin.from("viagem_onibus").select("quantidade, lugares").eq("viagem_id", viagemId).maybeSingle();
   if (e1 || data?.quantidade !== 2) return erro("Esta viagem está com 1 ônibus. Atualize a página.");
-  const lugares = { ...lerLugares(data.lugares), ...Object.fromEntries(chaves.map((c) => [c, onibus])) } as Lugares;
+  const lugares: Lugares = { ...lerLugares(data.lugares), ...novos };
   const { error } = await admin.from("viagem_onibus").update({ lugares, atualizado_em: new Date().toISOString() }).eq("viagem_id", viagemId);
   if (error) return erro("Não foi possível salvar agora. Tente de novo.");
   revalidatePath(`/pacotes/${encodeURIComponent(viagemId)}/embarque`);
