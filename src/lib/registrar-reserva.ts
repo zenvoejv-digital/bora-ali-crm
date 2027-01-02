@@ -1,9 +1,10 @@
 import "server-only";
 
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { montarLinhas, type ReservaSite } from "@/lib/reserva-site";
+import { aplicarRegra10Dias, montarLinhas, type ReservaSite } from "@/lib/reserva-site";
 import { reservaParaPlanilha } from "@/lib/planilha";
 import { contarOcupadas, lerLinhasVaga } from "@/lib/viagens";
+import { inicioViagem, viagemEmCima } from "@/lib/contrato";
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 export type ResultadoReserva =
@@ -24,26 +25,28 @@ export async function registrarReserva(admin: Admin, d: ReservaSite, bruto: stri
 
   // preço cheio da viagem na hora da reserva: explica depois o desconto de aniversariante, mesmo se o preço mudar
   let valorViagem = d.viagem.valor || 0;
+  let dataIda: string | null = null;
   // viagem já lotada (o cliente estava com a página antiga aberta): não aceita, o site oferece lista de espera
   try {
     const [{ data: vg }, oc] = await Promise.all([
       admin.from("viagens").select("vagas, data_ida, valor").eq("id", d.viagem.id).maybeSingle(),
       lerLinhasVaga((campos) => admin.from("reservas").select(campos).eq("viagem_id", d.viagem.id), (campos) => admin.from("viagens").select(campos).eq("id", d.viagem.id)),
     ]);
+    dataIda = vg?.data_ida ?? null;
     if (Number(vg?.valor) > 0) valorViagem = Number(vg?.valor);
     const ja = contarOcupadas(oc)[d.viagem.id] ?? 0;
     if (vg?.vagas != null && vg.vagas > 0 && ja >= vg.vagas) return { ok: false, esgotado: true, erro: "viagem esgotada", status: 200 };
-    // faltando 10 dias ou menos: não existe sinal, a reserva é do valor total (o site já não mostra o sinal)
-    const ida = vg?.data_ida ? Date.parse(`${vg.data_ida}T00:00:00-03:00`) : NaN;
-    if (Number.isFinite(ida) && (ida - Date.now()) / 86_400_000 <= 10 && d.pagamento && !d.pagamento.quitar) {
-      d.pagamento.quitar = true;
-      d.pagamento.agora = d.pagamento.total ?? d.pagamento.agora;
-    }
   } catch {
     /* sem resposta do banco: segue e a conferência abaixo marca se passar do limite */
   }
 
   const agora = new Date();
+  // faltando 10 dias ou menos: valor total e, no site, somente Pix (a planilha recebe igual)
+  if (viagemEmCima(inicioViagem(dataIda ? { data_ida: dataIda } : null, d.viagem.data, agora), agora)) {
+    d = aplicarRegra10Dias(d);
+    original = { ...(original as Record<string, unknown>), pagamento: d.pagamento, observacoes: d.observacoes ?? "" };
+    bruto = JSON.stringify(original);
+  }
   const { linhas, prazo } = montarLinhas(d, agora);
   linhas.forEach((l) => (l.dados._crm_origem = d.origem === "loja" ? "loja" : "site"));
   if (valorViagem > 0) linhas.forEach((l) => (l.dados._crm_valor_viagem = valorViagem));

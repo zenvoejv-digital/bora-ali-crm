@@ -2,7 +2,7 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import { menoresDaReserva, type Menor } from "@/lib/menores";
-import { brl, numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
+import { brl, inicioViagem, numeroBr, quitarAte as quitarAteDe } from "@/lib/contrato";
 import { conferirSoma, ehParte, leituraAtual, pagouNoCartao, situacaoSemComprovante, TITULO_PARTE } from "@/lib/comprovante";
 import { oQueFazerAtual } from "@/lib/o-que-fazer";
 import { CAMPOS_COLO, regraColo, usaVaga, type ViagemColo } from "@/lib/viagens";
@@ -165,7 +165,8 @@ export function prazoDeQuitar(status: string, d: Record<string, string>, totalLi
   const total = numeroBr(d["Total da reserva"]) || totalLinha;
   const sinal = numeroBr(d["Sinal (50%)"]);
   if (status !== "Sinal pago") return { restante: 0, quitarAteData: null, diasParaQuitar: null };
-  const lim = quitarAteDe(d);
+  // metade paga em viagem em cima da hora fica sem "Quitar até": vale o dia da viagem, senão ninguém é avisado do restante
+  const lim = quitarAteDe(d) ?? inicioViagem(null, String(d.Data ?? ""), hoje);
   const dias = lim ? Math.round((Date.parse(`${diaSP(lim)}T12:00:00Z`) - Date.parse(`${diaSP(hoje)}T12:00:00Z`)) / 86400000) : null;
   return { restante: restanteAPagar(d, total, sinal), quitarAteData: lim ? lim.toISOString() : null, diasParaQuitar: dias };
 }

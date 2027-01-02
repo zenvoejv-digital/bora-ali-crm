@@ -139,12 +139,12 @@ describe("destinatário das mensagens", () => {
 import { linkCobrarVencida } from "@/lib/mensagens-reserva";
 describe("cobrar reserva vencida", () => {
   it("mensagem com código, viagem, valor do sinal e link do site", () => {
-    const l = { codigo: "BA-ABC123", ordem: 1, status: "Prazo vencido", tipo: "Contratante", nome: "Ana", viagem_id: null, total_reserva: 460, dados: { Nome: "Ana Souza", Telefone: "11 98888-7777", Destino: "Boracéia", Data: "02/01", "Sinal (50%)": "R$ 230,00", "Total da reserva": "R$ 460,00", _crm_k: "kk" } };
-    const u = decodeURIComponent(linkCobrarVencida("Prazo vencido", [l]));
-    expect(u).toContain("reserva em aberto (BA-ABC123 · Boracéia, 02/01)");
-    expect(u).toContain("no valor de R$ 230,00");
+    const l = { codigo: "BA-ABC123", ordem: 1, status: "Prazo vencido", tipo: "Contratante", nome: "Ana", viagem_id: null, total_reserva: 460, dados: { Nome: "Ana Souza", Telefone: "11 98888-7777", Destino: "Boracéia", Data: new Date(Date.now() + 40 * 86400_000).toISOString().slice(5, 10).split("-").reverse().join("/"), "Sinal (50%)": "R$ 230,00", "Total da reserva": "R$ 460,00", _crm_k: "kk" } };
+    const u = decodeURIComponent(linkCobrarVencida("Prazo vencido", [l])).replace(/\u00a0/g, " ");
+    expect(u).toContain("Código: BA-ABC123");
+    expect(u).toContain("Falta pagar agora: R$ 230,00* (até [[PRAZO]])");
     expect(u).toContain("?pagar=BA-ABC123&k=kk");
-    expect(u).toContain("em até 24 horas (até [[PRAZO]])");
+    expect(u).toContain("pague em até 24 horas");
     expect(linkCobrarVencida("Pago", [l])).toBe("");
   });
 });

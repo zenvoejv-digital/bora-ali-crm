@@ -128,6 +128,20 @@ function colunasMenor(m: ReservaSite["contratante"]["menor"]): Record<string, st
   };
 }
 
+/**
+ * Viagem a 10 dias ou menos: a reserva é do valor total e, no site, somente no Pix à vista.
+ * Quem estava com a página antiga aberta e escolheu cartão entra como Pix, com aviso para o gestor.
+ * Na loja a forma de pagamento continua livre. Vale também para a cópia que vai para a planilha.
+ */
+export function aplicarRegra10Dias(r: ReservaSite): ReservaSite {
+  const p = r.pagamento ?? {};
+  const pagamento = { ...p, quitar: true, agora: p.total ?? p.agora };
+  if (r.origem === "loja") return { ...r, pagamento };
+  const trocou = !!p.forma && !/^pix$/i.test(p.forma);
+  const aviso = `[Escolheu ${p.forma}, mas faltam 10 dias ou menos: somente Pix à vista]`;
+  return { ...r, pagamento: { ...pagamento, forma: "Pix", parcelas: 1 }, ...(trocou ? { observacoes: `${r.observacoes ?? ""} ${aviso}`.trim() } : {}) };
+}
+
 export type LinhaReservaNova = {
   codigo: string;
   ordem: number;

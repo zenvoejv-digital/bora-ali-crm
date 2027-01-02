@@ -110,6 +110,11 @@ export function quitarAte(dados: Record<string, unknown>): Date | null {
   return lerDataBr(dados["Quitar até"]);
 }
 
+/** Faltando 10 dias ou menos para a viagem (ou já passou): não existe sinal, e no site só Pix à vista. */
+export function viagemEmCima(inicio: Date | null, agora = new Date()): boolean {
+  return !!inicio && (inicio.getTime() - agora.getTime()) / 86400000 <= DIAS_ANTES_QUITAR;
+}
+
 export type DadosContrato = {
   codigo: string;
   status: string;

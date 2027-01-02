@@ -6,7 +6,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chavesDaPlanilha, prazoParaPlanilha, statusParaPlanilha } from "@/lib/planilha";
 import { novoStatusDaLinha, type StatusReserva } from "@/lib/reserva-site";
-import { inicioViagem, lerDataBr, numeroBr, prazoQuitacao, quitarAte, type LinhaReserva } from "@/lib/contrato";
+import { brl, inicioViagem, lerDataBr, numeroBr, prazoQuitacao, quitarAte, viagemEmCima, type LinhaReserva } from "@/lib/contrato";
 import { conferirValor, valoresDoTexto, pagouNoCartao, partePeloValor, sinalJaPago, situacaoSemComprovante, dadosSemComprovante, NOME_PARTE, type Parte } from "@/lib/comprovante";
 import { paraSite, type ViagemAgenda } from "@/lib/viagens";
 import { formatoData } from "@/lib/intl";
@@ -264,8 +264,12 @@ export async function receberComprovante(admin: Admin, codigo: string, bytes: Ui
   const achou = partePeloValor(valores, sinal, total, sinalPago, cartao);
   // valor não bateu (ou não deu para ler): vale a parte que o gestor escolheu no CRM; senão, o gestor decide
   const escolhida = !achou && origem === "crm" && parteDita ? parteDita : null;
-  const parte: Parte | undefined = achou ?? escolhida ?? undefined;
-  const conf = conferirValor(valores, sinal, total, parte, cartao);
+  // viagem a 10 dias ou menos: metade do valor não confirma sozinha, o gestor decide (quem reservou com sinal antes disso segue igual)
+  const aVista = /^Valor total/.test(String(c.dados["Pagar agora"] ?? ""));
+  const soMetade = origem === "site" && aVista && achou === "sinal" && viagemEmCima(inicioViagem(null, String(c.dados.Data ?? ""), agora), agora);
+  const parte: Parte | undefined = soMetade ? undefined : achou ?? escolhida ?? undefined;
+  const lido = conferirValor(valores, sinal, total, parte, cartao);
+  const conf = soMetade ? { ...lido, confere: null, texto: `⚠ Pagou só ${brl(lido.valor ?? sinal)} de ${brl(total)}: faltam 10 dias ou menos e a reserva é à vista. Cobre a diferença.` } : lido;
 
   const caminho = `comprovantes/${codigo}/${parte ?? "pagamento"}-${agora.toISOString().replace(/[:.]/g, "-")}.${ext}`;
   await guardarArquivo(admin, caminho, bytes, tipo);

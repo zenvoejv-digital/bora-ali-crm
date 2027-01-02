@@ -3,7 +3,7 @@ import { restanteAPagar } from "@/lib/pagamentos";
 import { sinalJaPago } from "@/lib/comprovante";
 import { blocoPix } from "@/lib/pix";
 import { mesesAte, textoIdade } from "@/lib/menores";
-import { inicioViagem } from "@/lib/contrato";
+import { inicioViagem, viagemEmCima } from "@/lib/contrato";
 import { brl, fmtDataSP, linkContratoSite, linkPagarSite, NOME_AGENCIA, numeroBr, type LinhaReserva } from "@/lib/contrato";
 import { formatoData } from "@/lib/intl";
 
@@ -81,7 +81,8 @@ function mensagemCobranca(c: LinhaReserva, o: { linhas?: LinhaReserva[]; titulo:
     `Viagem: ${[d.Destino, d.Data].filter(Boolean).join(" · ")}`,
     ...linhasAcompanhantes(o.linhas ?? []),
     `Valor: ${brl(numeroBr(d["Total da reserva"]))}`,
-    `Pagamento: ${textoPagamento(d)}`,
+    // cobrando o valor inteiro (viagem em cima da hora), não fala em sinal
+    `Pagamento: ${textoPagamento(o.falta > 0 && o.falta === numeroBr(d["Total da reserva"]) ? { ...d, "Pagar agora": "Valor total" } : d)}`,
     "",
     `*Falta pagar agora: ${brl(o.falta)}*${o.ate ? ` (até ${o.ate})` : ""}`,
   ];
@@ -139,8 +140,7 @@ export function mensagemCobrarSinal(c: LinhaReserva, k = "", linhas: LinhaReserv
 
 /** Viagem daqui a 10 dias ou menos: não existe mais a opção de sinal, só o valor inteiro. */
 function faltam10Dias(d: Record<string, unknown>): boolean {
-  const ini = inicioViagem(null, String(d.Data ?? ""));
-  return !!ini && (ini.getTime() - Date.now()) / 86_400_000 <= 10;
+  return viagemEmCima(inicioViagem(null, String(d.Data ?? "")));
 }
 
 /** Botões de cobrança: restante (sinal pago), sinal (aguardando, se escolheu sinal) ou valor inteiro (sem sinal). */
@@ -222,7 +222,7 @@ export function linkCobrarVencida(status: string, linhas: LinhaReserva[]): strin
   const total = numeroBr(d["Total da reserva"]) || numeroBr(c.total_reserva);
   const sinal = numeroBr(d["Sinal (50%)"]);
   const sinalPago = sinalJaPago(status, d);
-  const quitaJa = /^Valor total/.test(String(d["Pagar agora"] ?? ""));
+  const quitaJa = /^Valor total/.test(String(d["Pagar agora"] ?? "")) || faltam10Dias(d);
   const valor = sinalPago ? total - sinal : quitaJa || !sinal ? total : sinal;
   const k = String(d._crm_k ?? "");
   const linkExtra = String(d["Link de pagamento"] ?? "").trim();
